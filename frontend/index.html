@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ARGUS · 云端 AI 授权渗透测试</title>
+<meta name="description" content="ARGUS 在获得书面授权的资产范围内，由云端模型自主规划侦察、验证与复核路径，产出可复现的发现与修复建议。" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f14'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%233ee9a4' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%233ee9a4'/%3E%3C/svg%3E" />
+<style>
+/* ============================================================
+   基础与变量
+   ============================================================ */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --ink:#05070a; --ink-2:#080b10;
+  --panel:#0a0e13; --panel-2:#0d1218; --panel-3:#111820;
+  --line:rgba(148,163,184,.13); --line-2:rgba(148,163,184,.24);
+  --text:#e9eef5; --text-2:#a7b2c1; --muted:#6c7889;
+  --acc:#3ee9a4; --acc-d:#1fb87e; --cyan:#61d0ff; --violet:#8b7cff;
+  --crit:#ff5c5c; --high:#ff9552; --med:#ffcf5c; --low:#5aa9ff; --info:#8b98a9;
+  --r:14px; --r-sm:10px;
+  --hdr:64px;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--ink); color:var(--text); font-family:var(--sans);
+  -webkit-font-smoothing:antialiased; font-size:15px; line-height:1.6;
+  background-image:
+    radial-gradient(900px 620px at 84% -12%, rgba(62,233,164,.10), transparent 62%),
+    radial-gradient(760px 520px at 6% -6%, rgba(97,208,255,.075), transparent 58%);
+  background-repeat:no-repeat;
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.5;
+  background-image:linear-gradient(rgba(148,163,184,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.045) 1px,transparent 1px);
+  background-size:64px 64px;
+  -webkit-mask-image:radial-gradient(1100px 700px at 50% -8%,#000 0%,transparent 72%);
+  mask-image:radial-gradient(1100px 700px at 50% -8%,#000 0%,transparent 72%);
+}
+img,svg{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+::selection{background:rgba(62,233,164,.28);color:#fff}
+.wrap{width:min(1180px,calc(100% - 44px));margin-inline:auto;position:relative;z-index:1}
+.mono{font-family:var(--mono);font-variant-ligatures:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+
+/* ============================================================
+   顶栏
+   ============================================================ */
+.hdr{
+  position:sticky; top:0; z-index:60; height:var(--hdr);
+  border-bottom:1px solid var(--line);
+  background:rgba(5,7,10,.78); backdrop-filter:blur(14px) saturate(1.2);
+}
+.hdr-in{height:100%;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:10px;flex:none}
+.brand-mark{width:30px;height:30px;flex:none}
+.brand-name{font-size:16px;font-weight:650;letter-spacing:.14em}
+.brand-sub{font-size:11px;color:var(--muted);letter-spacing:.06em;padding-left:9px;margin-left:2px;border-left:1px solid var(--line-2)}
+.nav{display:flex;align-items:center;gap:4px;margin-left:8px}
+.nav a{padding:8px 12px;border-radius:8px;font-size:13.5px;color:var(--text-2);transition:.18s}
+.nav a:hover{color:var(--text);background:rgba(255,255,255,.045)}
+.nav a.on{color:var(--text);background:rgba(255,255,255,.06)}
+.hdr-cta{margin-left:auto;display:flex;align-items:center;gap:10px}
+.hdr-cta .btn{height:36px;font-size:13.5px}
+.menu-btn{display:none;width:38px;height:38px;border:1px solid var(--line);border-radius:9px;align-items:center;justify-content:center}
+
+/* ============================================================
+   按钮
+   ============================================================ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:44px;padding:0 20px;border-radius:10px;font-size:14.5px;font-weight:560;
+  border:1px solid transparent;transition:transform .16s,box-shadow .2s,background .2s,border-color .2s;
+  white-space:nowrap;
+}
+.btn svg{width:16px;height:16px;flex:none}
+.btn-primary{background:linear-gradient(180deg,#56f0b6,#22c98a);color:#04160f;box-shadow:0 6px 22px -8px rgba(62,233,164,.7),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 12px 30px -10px rgba(62,233,164,.75),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-ghost{border-color:var(--line-2);color:var(--text);background:rgba(255,255,255,.03)}
+.btn-ghost:hover{border-color:rgba(62,233,164,.4);background:rgba(62,233,164,.06)}
+.btn-quiet{color:var(--text-2);border-color:var(--line)}
+.btn-quiet:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-sm{height:34px;padding:0 13px;font-size:13px;border-radius:9px}
+
+/* ============================================================
+   通用块
+   ============================================================ */
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+.eyebrow::before{content:"";width:16px;height:1px;background:var(--acc);opacity:.7}
+.sec{padding:96px 0;position:relative}
+.sec-hd{max-width:660px;margin-bottom:44px}
+.sec-hd h2{font-size:clamp(26px,3.4vw,40px);line-height:1.18;letter-spacing:-.02em;margin:16px 0 14px;font-weight:660}
+.sec-hd p{color:var(--text-2);font-size:15.5px;margin:0}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:var(--r);position:relative}
+.divider{height:1px;background:var(--line);border:0;margin:0}
+
+/* ============================================================
+   首页 · Hero
+   ============================================================ */
+.hero{padding:76px 0 28px;position:relative}
+.hero-grid{display:grid;grid-template-columns:1.06fr .94fr;gap:56px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:9px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(62,233,164,.28);background:rgba(62,233,164,.07);font-size:12.5px;color:#b9f7dd}
+.badge i{width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px rgba(62,233,164,.16);animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(62,233,164,.16)}50%{box-shadow:0 0 0 8px rgba(62,233,164,.04)}}
+.hero h1{font-size:clamp(32px,4.4vw,54px);line-height:1.1;letter-spacing:-.035em;margin:22px 0 20px;font-weight:680}
+.hero h1 em{font-style:normal;background:linear-gradient(96deg,var(--acc),var(--cyan) 62%,var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-lead{font-size:16.5px;color:var(--text-2);max-width:520px;margin:0 0 30px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.hero-note{display:flex;align-items:flex-start;gap:8px;margin-top:22px;font-size:12.5px;color:var(--muted);line-height:1.55;max-width:500px}
+.hero-note svg{width:14px;height:14px;flex:none;margin-top:3px;color:var(--acc);opacity:.8}
+
+/* 终端 */
+.term{border:1px solid var(--line-2);border-radius:16px;background:linear-gradient(180deg,#0b1117,#070a0e);box-shadow:0 40px 90px -40px rgba(0,0,0,.95),0 0 0 1px rgba(62,233,164,.06) inset;overflow:hidden;display:flex;flex-direction:column;min-height:368px}
+.term-body{flex:1}
+.term-bar{display:flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.025)}
+.term-bar i{width:9px;height:9px;border-radius:50%;background:#2a3644}
+.term-bar i:first-child{background:#3a2a2c}
+.term-title{margin-left:8px;font-family:var(--mono);font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.term-body{padding:18px 18px 22px;font-family:var(--mono);font-size:12.8px;line-height:2;color:#9fb0c2}
+.term-body .l{display:block;opacity:0;animation:lineIn .5s forwards}
+@keyframes lineIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.term-body .cmd{color:#dbe6f2}
+.term-body .ok{color:var(--acc)}
+.term-body .warn{color:var(--high)}
+.term-body .dim{color:#5d6b7c}
+.term-body .tag{display:inline-block;padding:0 6px;border-radius:4px;font-size:11px;line-height:17px;margin-left:6px;vertical-align:1px}
+.tag-high{background:rgba(255,149,82,.14);color:var(--high);border:1px solid rgba(255,149,82,.3)}
+.tag-med{background:rgba(255,207,92,.12);color:var(--med);border:1px solid rgba(255,207,92,.26)}
+.term-cursor{display:inline-block;width:7px;height:14px;background:var(--acc);vertical-align:-2px;animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.term-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 18px;border-top:1px solid var(--line);background:rgba(255,255,255,.02);font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.02em}
+.term-foot span:last-child{text-align:right}
+
+/* 指标条 */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:64px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--line)}
+.metric{background:var(--panel);padding:22px 22px 24px}
+.metric b{display:block;font-size:26px;font-weight:620;letter-spacing:-.02em;font-family:var(--mono);color:var(--text)}
+.metric b span{font-size:14px;color:var(--muted);margin-left:3px;font-weight:400}
+.metric p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+
+/* ============================================================
+   流程
+   ============================================================ */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:f}
+.flow-item{padding:24px 22px 26px;position:relative;overflow:hidden}
+.flow-item::after{content:"";position:absolute;left:22px;right:22px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(62,233,164,.5),transparent);opacity:0;transition:opacity .3s}
+.flow-item:hover::after{opacity:1}
+.flow-num{font-family:var(--mono);font-size:11.5px;color:var(--acc);letter-spacing:.1em}
+.flow-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-2);background:rgba(62,233,164,.05);color:var(--acc);margin:14px 0 16px}
+.flow-icon svg{width:18px;height:18px}
+.flow-item h3{margin:0 0 8px;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.flow-item p{margin:0;font-size:13.5px;color:var(--text-2);line-height:1.65}
+
+/* ============================================================
+   能力
+   ============================================================ */
+.caps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cap{padding:26px 24px;transition:border-color .25s,transform .25s,box-shadow .25s}
+.cap:hover{border-color:rgba(62,233,164,.3);transform:translateY(-3px);box-shadow:0 26px 60px -40px rgba(62,233,164,.5)}
+.cap-hd{display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.cap-hd span{font-size:15px;font-weight:600}
+.cap-ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(97,208,255,.08);border:1px solid rgba(97,208,255,.18);color:var(--cyan);flex:none}
+.cap-ic svg{width:15px;height:15px}
+.cap p{margin:0 0 14px;font-size:13.5px;color:var(--text-2)}
+.cap ul{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.cap li{font-family:var(--mono);font-size:11px;color:var(--text-2);border:1px solid var(--line);border-radius:5px;padding:2px 7px;background:rgba(255,255,255,.02)}
+
+/* ============================================================
+   控制台展示
+   ============================================================ */
+.show{display:grid;grid-template-columns:1.15fr .85fr;gap:44px;align-items:center}
+.show-frame{border:1px solid var(--line-2);border-radius:16px;overflow:hidden;background:var(--panel);box-shadow:0 50px 100px -50px #000}
+.sf-bar{height:38px;display:flex;align-items:center;gap:6px;padding:0 13px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.025)}
+.sf-bar i{width:8px;height:8px;border-radius:50%;background:#25303d}
+.sf-url{margin-left:10px;height:20px;flex:1;border-radius:5px;background:rgba(255,255,255,.04);display:flex;align-items:center;padding:0 9px;font-family:var(--mono);font-size:10.5px;color:var(--muted);max-width:280px}
+.sf-body{display:grid;grid-template-columns:1fr 138px;min-height:302px}
+.sf-chat{padding:14px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.sf-msg{font-size:11.5px;line-height:1.55;color:#9fb0c2;border-left:2px solid rgba(62,233,164,.35);padding-left:10px}
+.sf-msg b{color:var(--acc);font-weight:600;font-family:var(--mono);font-size:10.5px;display:block;margin-bottom:2px;letter-spacing:.06em}
+.sf-msg.user{border-color:rgba(97,208,255,.3)}
+.sf-msg.user b{color:var(--cyan)}
+.sf-side{border-left:1px solid var(--line);padding:12px;background:rgba(0,0,0,.2)}
+.sf-side h4{margin:0 0 9px;font-size:10.5px;letter-spacing:.08em;color:var(--muted);font-family:var(--mono);font-weight:500;text-transform:uppercase}
+.sf-find{display:flex;align-items:center;gap:6px;margin-bottom:7px;font-size:10.5px;color:#94a3b5}
+.sf-dot{width:5px;height:5px;border-radius:50%;flex:none}
+.show-list{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+.show-list li{display:flex;gap:13px}
+.show-list .n{font-family:var(--mono);font-size:11px;color:var(--acc);padding-top:3px;flex:none}
+.show-list h4{margin:0 0 3px;font-size:14.5px;font-weight:600}
+.show-list p{margin:0;font-size:13px;color:var(--text-2)}
+
+/* ============================================================
+   合规
+   ============================================================ */
+.comp{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.comp .card{padding:24px}
+.comp-ic{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:rgba(255,207,92,.07);border:1px solid rgba(255,207,92,.2);color:var(--med);margin-bottom:14px}
+.comp-ic svg{width:16px;height:16px}
+.comp h3{margin:0 0 7px;font-size:15px;font-weight:600}
+.comp p{margin:0;font-size:13.5px;color:var(--text-2)}
+.comp-note{margin-top:20px;display:flex;gap:12px;padding:16px 18px;border:1px dashed rgba(255,149,82,.3);border-radius:12px;background:rgba(255,149,82,.045);font-size:13px;color:#e8c6a8;line-height:1.65}
+.comp-note svg{width:16px;height:16px;flex:none;margin-top:3px;color:var(--high)}
+
+/* ============================================================
+   定价
+   ============================================================ */
+.price{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.plan{padding:28px 26px 30px;display:flex;flex-direction:column;gap:0;position:relative}
+.plan.hot{border-color:rgba(62,233,164,.34);background:linear-gradient(180deg,rgba(62,233,164,.07),rgba(255,255,255,.012));box-shadow:0 30px 70px -50px rgba(62,233,164,.7)}
+.plan-tag{position:absolute;top:22px;right:22px;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--acc);border:1px solid rgba(62,233,164,.3);padding:2px 8px;border-radius:5px}
+.plan h3{margin:0 0 6px;font-size:16px;font-weight:600}
+.plan .price-n{font-family:var(--mono);font-size:32px;letter-spacing:-.02em;font-weight:600;margin:6px 0 2px}
+.plan .price-n span{font-size:13px;color:var(--muted);font-weight:400;letter-spacing:0}
+.plan .desc{font-size:13px;color:var(--muted);margin:0 0 20px}
+.plan ul{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:10px}
+.plan li{display:flex;gap:9px;font-size:13.5px;color:var(--text-2)}
+.plan li svg{width:14px;height:14px;flex:none;margin-top:3px;color:var(--acc)}
+.plan .btn{width:100%;margin-top:auto}
+
+/* ============================================================
+   FAQ
+   ============================================================ */
+.faq{max-width:820px;margin:0;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;font-size:15px;font-weight:550;position:relative;transition:color .2s}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:hover{color:var(--acc)}
+.faq summary::after{content:"+";position:absolute;right:6px;top:50%;transform:translateY(-50%);font-family:var(--mono);font-size:18px;color:var(--muted);font-weight:400;transition:transform .25s}
+.faq details[open] summary::after{content:"−";color:var(--acc)}
+.faq details p{margin:0;padding:0 40px 22px 0;font-size:14px;color:var(--text-2);line-height:1.75}
+
+/* ============================================================
+   CTA
+   ============================================================ */
+.cta{border:1px solid var(--line-2);border-radius:20px;padding:52px 44px;display:grid;grid-template-columns:1fr auto;gap:32px;align-items:center;background:linear-gradient(120deg,rgba(62,233,164,.08),rgba(97,208,255,.05) 45%,rgba(139,124,255,.06));position:relative;overflow:hidden}
+.cta::before{content:"";position:absolute;inset:0;background:radial-gradient(600px 200px at 20% 0%,rgba(62,233,164,.16),transparent 70%);pointer-events:none}
+.cta h2{margin:0 0 10px;font-size:clamp(24px,3vw,34px);letter-spacing:-.02em;font-weight:650}
+.cta p{margin:0;color:var(--text-2);font-size:14.5px}
+
+/* ============================================================
+   页脚
+   ============================================================ */
+.ftr{border-top:1px solid var(--line);padding:44px 0 38px;margin-top:80px;position:relative;z-index:1}
+.ftr-in{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;justify-content:space-between}
+.ftr-brand{max-width:300px}
+.ftr-brand p{margin:10px 0 0;font-size:12.5px;color:var(--muted);line-height:1.7}
+.ftr-cols{display:flex;gap:56px;flex-wrap:wrap}
+.ftr-col h4{margin:0 0 12px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-family:var(--mono);font-weight:500}
+.ftr-col a{display:block;font-size:13px;color:var(--text-2);padding:4px 0;transition:color .18s}
+.ftr-col a:hover{color:var(--acc)}
+.ftr-btm{margin-top:34px;padding-top:20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font-size:12px;color:var(--muted)}
+
+/* ============================================================
+   视图切换
+   ============================================================ */
+.view{display:none}
+.view.on{display:block}
+body[data-view="console"]{overflow:hidden}
+body[data-view="console"] .toast{bottom:126px}
+body[data-view="console"] .hdr-cta .btn-primary{display:none}
+
+/* ============================================================
+   控制台
+   ============================================================ */
+.console{padding:0;height:calc(100vh - var(--hdr));display:flex;flex-direction:column}
+.cbar{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line);background:rgba(8,11,16,.6)}
+.cbar-l{display:flex;align-items:center;gap:10px;min-width:0}
+.cbar-l strong{font-size:13.5px;font-weight:600;letter-spacing:.02em}
+.cbar-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:6px;font-size:11.5px;border:1px solid var(--line);color:var(--text-2);background:rgba(255,255,255,.03);font-family:var(--mono);white-space:nowrap}
+.pill.auth{border-color:rgba(62,233,164,.32);background:rgba(62,233,164,.08);color:#a9f3d3}
+.pill.warn{border-color:rgba(255,207,92,.3);background:rgba(255,207,92,.07);color:var(--med)}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--acc);flex:none}
+.pill .dot.off{background:var(--muted)}
+.cshell{flex:1;min-height:0;display:grid;grid-template-columns:248px minmax(0,1fr) 330px}
+.pane{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.pane-l{border-right:1px solid var(--line);background:rgba(8,11,16,.5)}
+.pane-r{border-left:1px solid var(--line);background:rgba(8,11,16,.5)}
+.pane-hd{flex:none;padding:14px 16px 10px;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pane-body{flex:1;min-height:0;overflow-y:auto;padding:0 12px 18px}
+.pane-body::-webkit-scrollbar,.chat::-webkit-scrollbar{width:7px}
+.pane-body::-webkit-scrollbar-thumb,.chat::-webkit-scrollbar-thumb{background:rgba(148,163,184,.2);border-radius:4px}
+.task{display:flex;gap:9px;padding:10px 10px;border-radius:9px;cursor:pointer;border:1px solid transparent;transition:.18s;margin-bottom:3px;align-items:flex-start}
+.task:hover{background:rgba(255,255,255,.04)}
+.task.on{background:rgba(62,233,164,.07);border-color:rgba(62,233,164,.22)}
+.task .st{width:6px;height:6px;border-radius:50%;margin-top:6px;flex:none;background:var(--muted)}
+.task .st.run{background:var(--acc);animation:pulse2 1.6s infinite}
+.task .st.done{background:var(--cyan)}
+@keyframes pulse2{50%{opacity:.3}}
+.task .tx{min-width:0}
+.task .tx span{display:block;font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task .tx em{font-style:normal;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.chat{flex:1;min-height:0;overflow-y:auto;padding:20px 22px 8px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
+.msg{display:flex;gap:11px;max-width:760px}
+.msg-av{width:26px;height:26px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;border:1px solid var(--line-2);background:var(--panel-2);color:var(--muted);margin-top:2px}
+.msg-agent .msg-av{background:rgba(62,233,164,.1);border-color:rgba(62,233,164,.28);color:var(--acc)}
+.msg-user{flex-direction:row-reverse;margin-left:auto}
+.msg-user .msg-av{background:rgba(97,208,255,.1);border-color:rgba(97,208,255,.28);color:var(--cyan)}
+.msg-bd{min-width:0}
+.msg-meta{font-size:10.5px;font-family:var(--mono);color:var(--muted);margin-bottom:5px;letter-spacing:.04em}
+.msg-user .msg-meta{text-align:right}
+.msg-tx{font-size:13.5px;line-height:1.72;color:var(--text-2);background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 13px}
+.msg-agent .msg-tx{background:rgba(255,255,255,.028)}
+.msg-tx b{color:var(--text);font-weight:600}
+.msg-tx code{font-family:var(--mono);font-size:12px;background:rgba(62,233,164,.08);color:#a9f3d3;padding:1px 5px;border-radius:4px;border:1px solid rgba(62,233,164,.14)}
+.msg-tx .kv{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.msg-tx .kv i{font-style:normal;color:var(--text-2)}
+.msg-sys{align-self:center;font-family:var(--mono);font-size:11px;color:var(--muted);border:1px dashed var(--line-2);padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.02)}
+.typing{display:flex;gap:4px;align-items:center;padding:13px 14px}
+.typing i{width:5px;height:5px;border-radius:50%;background:var(--acc);opacity:.4;animation:ty 1.1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}
+.typing i:nth-child(3){animation-delay:.3s}
+@keyframes ty{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+.composer{flex:none;border-top:1px solid var(--line);padding:12px 20px 16px;background:rgba(8,11,16,.7)}
+.cmp-row{display:flex;gap:9px;align-items:flex-end;border:1px solid var(--line-2);border-radius:11px;background:var(--panel);padding:8px 8px 8px 13px;transition:border-color .2s}
+.cmp-row:focus-within{border-color:rgba(62,233,164,.4)}
+.cmp-row textarea{flex:1;border:0;background:none;outline:none;resize:none;font-size:13.5px;line-height:1.55;max-height:96px;min-height:22px;color:var(--text);padding:5px 0}
+.cmp-row textarea::placeholder{color:var(--muted)}
+.cmp-send{width:32px;height:32px;border-radius:8px;background:linear-gradient(180deg,#56f0b6,#22c98a);color:#04160f;display:flex;align-items:center;justify-content:center;flex:none}
+.cmp-send:disabled{opacity:.35}
+.cmp-send svg{width:15px;height:15px}
+.cmp-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.chip{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--text-2);transition:.18s;background:rgba(255,255,255,.02)}
+.chip:hover{border-color:rgba(62,233,164,.35);color:var(--acc)}
+.cmp-foot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:11px;color:var(--muted);font-family:var(--mono)}
+
+/* 设置卡 */
+.setup{padding:24px 22px;overflow-y:auto;flex:1}
+.setup-card{max-width:560px;margin:0 auto;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));padding:26px}
+.setup-card h2{margin:0 0 6px;font-size:19px;letter-spacing:-.01em;font-weight:620}
+.setup-card>p{margin:0 0 22px;font-size:13px;color:var(--muted);line-height:1.6}
+.field{margin-bottom:16px}
+.field label{display:block;font-size:12px;color:var(--text-2);margin-bottom:7px;font-weight:520}
+.field label em{font-style:normal;color:var(--muted);font-weight:400;margin-left:4px}
+.inp{width:100%;height:40px;border:1px solid var(--line-2);border-radius:9px;background:rgba(0,0,0,.35);padding:0 12px;font-size:13.5px;outline:none;transition:border-color .2s;color:var(--text)}
+.inp:focus{border-color:rgba(62,233,164,.45)}
+select.inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236c7889' stroke-width='2.4'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.inp::placeholder{color:#4e5b6b}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:13px 14px;border:1px solid rgba(255,149,82,.26);border-radius:10px;background:rgba(255,149,82,.05);margin-bottom:18px;cursor:pointer}
+.check input{appearance:none;width:16px;height:16px;border:1.5px solid #6b6259;border-radius:4px;flex:none;margin-top:2px;position:relative;cursor:pointer;transition:.18s}
+.check input:checked{background:var(--high);border-color:var(--high)}
+.check input:checked::after{content:"";position:absolute;left:4.5px;top:1.5px;width:4px;height:8px;border:solid #1a1008;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.check span{font-size:12.5px;color:#e2c8ae;line-height:1.6}
+.setup-note{font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.6;display:flex;gap:7px}
+.setup-note svg{width:13px;height:13px;flex:none;margin-top:2px}
+
+/* 右栏 */
+.rsec{padding:0 12px 16px}
+.risk-bars{display:grid;gap:9px;padding:0 4px 6px}
+.rb{display:grid;grid-template-columns:40px 1fr 20px;gap:8px;align-items:center;font-size:11px;font-family:var(--mono);color:var(--muted)}
+.rb .track{height:5px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+.rb .fill{display:block;height:100%;border-radius:3px;width:0;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.rb .num{text-align:right;color:var(--text-2)}
+.find{border:1px solid var(--line);border-radius:9px;padding:9px 10px;margin-bottom:7px;background:rgba(255,255,255,.02);cursor:pointer;transition:.18s}
+.find:hover{border-color:var(--line-2);background:rgba(255,255,255,.045)}
+.find-hd{display:flex;align-items:center;gap:7px}
+.sev{font-family:var(--mono);font-size:9.5px;padding:1px 5px;border-radius:4px;flex:none;letter-spacing:.04em}
+.sev.critical{background:rgba(255,92,92,.15);color:var(--crit);border:1px solid rgba(255,92,92,.32)}
+.sev.high{background:rgba(255,149,82,.14);color:var(--high);border:1px solid rgba(255,149,82,.3)}
+.sev.medium{background:rgba(255,207,92,.12);color:var(--med);border:1px solid rgba(255,207,92,.26)}
+.sev.low{background:rgba(90,169,255,.12);color:var(--low);border:1px solid rgba(90,169,255,.26)}
+.sev.info{background:rgba(139,152,169,.12);color:var(--info);border:1px solid rgba(139,152,169,.26)}
+.find-hd span{font-size:12px;color:var(--text);line-height:1.45}
+.find-dt{font-size:11px;color:var(--muted);line-height:1.6;margin-top:5px;display:none}
+.find.open .find-dt{display:block}
+.find-dt b{color:var(--med);font-weight:500}
+.empty{text-align:center;padding:34px 12px;color:var(--muted);font-size:12px;line-height:1.7}
+.empty svg{width:26px;height:26px;margin:0 auto 10px;opacity:.35}
+.scope-box{margin:0 4px 14px;border:1px solid var(--line);border-radius:9px;padding:11px 12px;background:rgba(0,0,0,.2);font-family:var(--mono);font-size:11px;line-height:1.9;color:var(--muted)}
+.scope-box b{color:var(--text-2);font-weight:500}
+.rep-btn{width:100%;margin-top:6px}
+
+/* 弹层 */
+.overlay{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(3,5,8,.72);backdrop-filter:blur(6px)}
+.overlay.on{display:flex}
+.modal{width:min(460px,100%);border:1px solid var(--line-2);border-radius:16px;background:linear-gradient(180deg,#0d1218,#090c11);box-shadow:0 40px 100px -30px #000;padding:24px;max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 5px;font-size:17px;font-weight:620}
+.modal>p.m-sub{margin:0 0 20px;font-size:12.5px;color:var(--muted);line-height:1.6}
+.modal-ft{display:flex;gap:9px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.modal-note{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:14px;padding:10px 12px;border-radius:8px;background:rgba(97,208,255,.05);border:1px solid rgba(97,208,255,.16)}
+.icon-x{position:absolute;right:14px;top:14px;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.icon-x:hover{background:rgba(255,255,255,.07);color:var(--text)}
+
+/* Toast */
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);z-index:300;padding:10px 18px;border-radius:10px;background:#101820;border:1px solid rgba(62,233,164,.3);color:#c8f8e2;font-size:13px;box-shadow:0 20px 50px -20px #000;opacity:0;pointer-events:none;transition:.28s;max-width:88vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.err{border-color:rgba(255,92,92,.4);color:#ffc9c9;background:#1a1113}
+
+/* ============================================================
+   下载页
+   ============================================================ */
+.page-head{padding:64px 0 40px}
+.page-head h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.03em;margin:14px 0 14px;font-weight:660}
+.page-head p{margin:0;color:var(--text-2);max-width:620px;font-size:15.5px}
+.dl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.dl-card{padding:24px;display:flex;flex-direction:column}
+.dl-os{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.dl-os svg{width:22px;height:22px;color:var(--text-2)}
+.dl-os span{font-size:15px;font-weight:600}
+.dl-meta{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.9;margin:0 0 18px;padding:10px 12px;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:8px}
+.dl-meta b{color:var(--text-2);font-weight:500}
+.dl-card .btn{margin-top:auto;width:100%}
+.dl-alt{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dl-alt .card{padding:22px 24px}
+.dl-alt h3{margin:0 0 6px;font-size:15px;font-weight:600}
+.dl-alt p{margin:0 0 12px;font-size:13px;color:var(--text-2)}
+.cmdbox{position:relative;font-family:var(--mono);font-size:12px;background:#05080b;border:1px solid var(--line);border-radius:8px;padding:11px 40px 11px 12px;color:#a9f3d3;overflow-x:auto;white-space:nowrap}
+.cmdbox button{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--muted);background:rgba(255,255,255,.05)}
+.cmdbox button:hover{color:var(--acc)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+.step{padding:22px 24px}
+.step .n{font-family:var(--mono);font-size:11px;color:var(--acc);letter-spacing:.1em;margin-bottom:9px}
+.step h4{margin:0 0 6px;font-size:14.5px;font-weight:600}
+.step p{margin:0;font-size:13px;color:var(--text-2)}
+
+/* ============================================================
+   响应式
+   ============================================================ */
+@media (max-width:1080px){
+  .hero-grid{grid-template-columns:1fr;gap:40px}
+  .hero-lead{max-width:none}
+  .caps,.comp,.price{grid-template-columns:repeat(2,1fr)}
+  .flow{grid-template-columns:repeat(2,1fr)}
+  .show{grid-template-columns:1fr;gap:32px}
+  .cshell{grid-template-columns:200px minmax(0,1fr) 276px}
+  .dl-grid,.steps{grid-template-columns:1fr}
+  .dl-alt{grid-template-columns:1fr}
+}
+@media (max-width:860px){
+  .nav{display:none}
+  .menu-btn{display:flex}
+  .hdr-cta .btn-ghost{display:none}
+  body.nav-open .nav{display:flex;position:fixed;left:0;right:0;top:var(--hdr);flex-direction:column;align-items:stretch;gap:2px;margin:0;padding:10px 12px 14px;background:rgba(6,9,12,.98);border-bottom:1px solid var(--line-2);z-index:59;box-shadow:0 30px 60px -30px #000}
+  body.nav-open .nav a{padding:12px 14px;font-size:15px}
+  .metrics{grid-template-columns:1fr 1fr}
+  .cta{grid-template-columns:1fr;padding:36px 26px}
+  .console{height:auto;min-height:calc(100vh - var(--hdr));display:block}
+  .cshell{display:block}
+  .pane-l{display:none}
+  .pane-mid{border-bottom:1px solid var(--line)}
+  .chat{height:auto;min-height:300px;max-height:none;overflow:visible;padding:18px 14px 4px}
+  .setup{padding:18px 14px;overflow:visible}
+  .pane-r{display:flex;border-left:0;border-top:1px solid var(--line)}
+  .pane-body{overflow:visible}
+  .composer{position:sticky;bottom:0;z-index:5}
+  body[data-view="console"]{overflow:auto}
+  .sec{padding:68px 0}
+  .row2{grid-template-columns:1fr}
+}
+@media (max-width:600px){
+  .wrap{width:calc(100% - 32px)}
+  .caps,.comp,.price,.flow{grid-template-columns:1fr}
+  .metrics{grid-template-columns:1fr 1fr}
+  .metric{padding:18px 16px 20px}
+  .metric b{font-size:23px}
+  .hero{padding:44px 0 20px}
+  .term-body{font-size:11.5px;padding:14px}
+  .term-foot{flex-direction:column;align-items:flex-start;gap:2px;font-size:10px;padding:8px 14px}
+  .sf-body{display:block}
+  .sf-chat{border-bottom:1px solid var(--line)}
+  .sf-side{border-left:0;display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
+  .sf-side h4{grid-column:1 / -1}
+  .brand-sub{display:none}
+  .ftr-cols{gap:32px}
+  .msg{max-width:100%}
+  .cbar{padding:0 12px;gap:8px}
+  .cbar-r .pill{display:none}
+  #btnSettings{width:34px;height:34px;padding:0;justify-content:center}
+  #btnSettings span{display:none}
+  body[data-view="console"] .toast{bottom:auto;top:calc(var(--hdr) + 58px)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+  .term-body .l{opacity:1}
+}
+</style>
+</head>
+<body data-view="home">
+
+<!-- ============================================================
+     顶栏
+     ============================================================ -->
+<header class="hdr">
+  <div class="wrap hdr-in">
+    <a class="brand" href="#/" data-nav="home">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M16 2.6 27.6 9v14L16 29.4 4.4 23V9L16 2.6Z" stroke="#3ee9a4" stroke-width="1.3" opacity=".55"/>
+        <path d="M7.6 16c2.4-4.2 5.2-6.3 8.4-6.3s6 2.1 8.4 6.3c-2.4 4.2-5.2 6.3-8.4 6.3S10 20.2 7.6 16Z" stroke="#3ee9a4" stroke-width="1.5"/>
+        <circle cx="16" cy="16" r="2.6" fill="#3ee9a4"/>
+      </svg>
+      <span class="brand-name">ARGUS</span>
+      <span class="brand-sub">自主渗透测试</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="#/home:flow" data-nav="home">流程</a>
+      <a href="#/home:caps" data-nav="home">能力</a>
+      <a href="#/console" data-nav="console">控制台</a>
+      <a href="#/download" data-nav="download">下载</a>
+      <a href="#/home:price" data-nav="home">定价</a>
+    </nav>
+    <div class="hdr-cta">
+      <a class="btn btn-ghost" href="#/download">下载客户端</a>
+      <a class="btn btn-primary" href="#/console">
+        <span>打开控制台</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <button class="menu-btn" id="menuBtn" aria-label="展开导航" aria-expanded="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================
+     视图：首页
+     ============================================================ -->
+<main id="view-home" class="view on">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="badge"><i></i><span>云端 Agent · 仅限授权范围</span></span>
+        <h1>让云端 Agent<br/>替你跑完一次<em>渗透测试</em></h1>
+        <p class="hero-lead">在获得书面授权的资产范围内，ARGUS 由云端模型自主规划侦察、验证与复核路径，逐步产出可复现的发现、影响判断与修复建议。每一步都有日志，随时可以叫停。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#/console">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <span>打开网页控制台</span>
+          </a>
+          <a class="btn btn-ghost" href="#/download">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+            <span>下载客户端</span>
+          </a>
+        </div>
+        <p class="hero-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/></svg>
+          <span>仅可用于你拥有或已取得书面授权的资产。本站为演示站点，控制台中的目标与发现均为示例数据。</span>
+        </p>
+      </div>
+
+      <div class="term" role="img" aria-label="ARGUS Agent 会话示例">
+        <div class="term-bar">
+          <i></i><i></i><i></i>
+          <span class="term-title">argus agent — zsh</span>
+        </div>
+        <div class="term-body">
+          <span class="l cmd" style="animation-delay:.1s">$ argus run --scope app.example.com --window 22:00-02:00</span>
+          <span class="l dim" style="animation-delay:.32s">› loading authorization artifact … ok</span>
+          <span class="l ok" style="animation-delay:.56s">✓ 授权校验&nbsp;&nbsp;allowlist: 1 domain · 审计日志已开启</span>
+          <span class="l" style="animation-delay:.8s">✓ 侦察&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;32 个子域 · 11 个开放端口</span>
+          <span class="l" style="animation-delay:1.04s">✓ 指纹识别&nbsp;&nbsp;nginx 1.18 · React 18 · Spring Boot</span>
+          <span class="l warn" style="animation-delay:1.28s">! 发现&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;备份文件 /db.sql.bak 可公开访问<span class="tag tag-high">高危</span></span>
+          <span class="l warn" style="animation-delay:1.52s">! 发现&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;TLS 1.0 仍然启用<span class="tag tag-med">中危</span></span>
+          <span class="l" style="animation-delay:1.76s">✓ 人工复核&nbsp;&nbsp;2/2 项可复现</span>
+          <span class="l ok" style="animation-delay:2s">→ 报告&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;7 项发现 · 已生成<span class="term-cursor"></span></span>
+        </div>
+        <div class="term-foot"><span>audit · argus-2026-1212-31.log</span><span>9 actions · 0 out-of-scope · 2 blocked</span></div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <div class="metrics">
+        <div class="metric"><b>4<span>阶段</span></b><p>侦察 → 验证 → 复核 → 报告</p></div>
+        <div class="metric"><b>120<span>+</span></b><p>内置检查项（可自定义策略）</p></div>
+        <div class="metric"><b>100<span>%</span></b><p>动作留痕，支持随时终止</p></div>
+        <div class="metric"><b>1<span>份</span></b><p>可导出 Markdown / JSON 报告</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 流程 -->
+  <section class="sec" id="flow">
+    <div class="wrap">
+      <div class="sec-hd">
+        <span class="eyebrow">How it works</span>
+        <h2>四步走完，从授权到报告</h2>
+        <p>你只需要划定范围、确认授权。剩下的规划与执行交给云端 Agent，你在任何一步都能看到它在做什么。</p>
+      </div>
+      <div class="flow">
+        <article class="card flow-item">
+          <span class="flow-num">01 / SCOPE</span>
+          <div class="flow-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>划定范围并授权</h3>
+          <p>填写域名、IP 或 API 端点，设定测试窗口，勾选授权声明。范围外的目标一律拒绝执行。</p>
+        </article>
+        <article class="card flow-item">
+          <span class="flow-num">02 / DEPLOY</span>
+          <div class="flow-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+          <h3>接入云端模型</h3>
+          <p>使用网页控制台，或安装桌面客户端以接入内网目标。填入你自己的模型端点与 Key，请求由你的环境直连。</p>
+        </article>
+        <article class="card flow-item">
+          <span class="flow-num">03 / AGENT</span>
+          <div class="flow-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div>
+          <h3>Agent 自主测试</h3>
+          <p>模型按阶段规划动作、读取回显、判断结果，遇到不确定项主动降级为只读探测，并标注置信度。</p>
+        </article>
+        <article class="card flow-item">
+          <span class="flow-num">04 / REPORT</span>
+          <div class="flow-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div>
+          <h3>复核并出报告</h3>
+          <p>逐条给出证据、影响、复现步骤与修复建议，按风险排序，一键导出交给研发或客户。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 能力 -->
+  <section class="sec" id="caps">
+    <div class="wrap">
+      <div class="sec-hd">
+        <span class="eyebrow">Capabilities</span>
+        <h2>覆盖一次常规评估的主要面</h2>
+        <p>默认策略以「发现与验证」为目标：不做破坏性操作，不横向移动，不触碰范围外资产。</p>
+      </div>
+      <div class="caps">
+        <article class="card cap">
+          <div class="cap-hd">
+            <div class="cap-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+            <span>资产与暴露面</span>
+          </div>
+          <p>子域枚举、端口与服务识别、指纹与组件版本、证书与 DNS 配置，先看清外面露出了什么。</p>
+          <ul><li>subdomain</li><li>port-scan</li><li>fingerprint</li><li>TLS</li></ul>
+        </article>
+        <article class="card cap">
+          <div class="cap-hd">
+            <div class="cap-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg></div>
+            <span>Web 应用检测</span>
+          </div>
+          <p>注入、越权、文件包含、SSRF、反序列化等常见缺陷的探测与可复现验证，全部基于安全载荷。</p>
+          <ul><li>injection</li><li>idor</li><li>ssrf</li><li>upload</li></ul>
+        </article>
+        <article class="card cap">
+          <div class="cap-hd">
+            <div class="cap-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+            <span>认证与会话</span>
+          </div>
+          <p>口令策略、多因素覆盖、会话生命周期、Cookie 属性与 JWT 校验，找出「登录之后」的薄弱环节。</p>
+          <ul><li>auth-flow</li><li>cookie</li><li>jwt</li><li>mfa</li></ul>
+        </article>
+        <article class="card cap">
+          <div class="cap-hd">
+            <div class="cap-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg></div>
+            <span>配置与信息泄露</span>
+          </div>
+          <p>目录列表、备份文件、调试接口、错误页堆栈、CORS 与安全响应头，一类最容易被忽略的风险。</p>
+          <ul><li>exposure</li><li>backup</li><li>cors</li><li>headers</li></ul>
+        </article>
+        <article class="card cap">
+          <div class="cap-hd">
+            <div class="cap-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7h16v10H4z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/></svg></div>
+            <span>API 安全</span>
+          </div>
+          <p>接口清单、鉴权缺失、批量赋值、速率限制与版本泄露，面向 REST 与 GraphQL 的专项检查。</p>
+          <ul><li>api-auth</li><li>graphql</li><li>rate-limit</li><li>schema</li></ul>
+        </article>
+        <article class="card cap">
+          <div class="cap-hd">
+            <div class="cap-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 17l5-6 4 4 4-6 5 8"/><path d="M3 21h18"/></svg></div>
+            <span>报告与修复</span>
+          </div>
+          <p>按 CVSS 口径给出风险等级，附证据截图与请求响应，直接对应到可执行的修复动作。</p>
+          <ul><li>CVSS</li><li>evidence</li><li>remediation</li><li>export</li></ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 控制台展示 -->
+  <section class="sec">
+    <div class="wrap show">
+      <div class="show-frame" aria-hidden="true">
+        <div class="sf-bar"><i></i><i></i><i></i><span class="sf-url">argus.app/console</span></div>
+        <div class="sf-body">
+          <div class="sf-chat">
+            <div class="sf-msg"><b>AGENT</b>已接管任务，正在校验授权白名单。目标 <span style="color:#a9f3d3">app.example.com</span> 命中 1 条允许规则。</div>
+            <div class="sf-msg user"><b>YOU</b>先看暴露面，再做一轮只读验证，别动写入接口。</div>
+            <div class="sf-msg"><b>AGENT</b>收到。已切换为只读策略：跳过所有 POST/PUT/DELETE，仅保留 GET 与 HEAD 探测。</div>
+            <div class="sf-msg"><b>AGENT</b>侦察完成：32 个子域、11 个开放端口，其中 3 个仅在内网可见。</div>
+            <div class="sf-msg"><b>AGENT</b>发现备份文件可公开访问，已复核响应内容与路径可达性，判定为高危。</div>
+            <div class="sf-msg"><b>AGENT</b>最后核对暴露面：目录列表与 3306 端口需要你确认是否保留。</div>
+          </div>
+          <div class="sf-side">
+            <h4>Findings</h4>
+            <div class="sf-find"><span class="sf-dot" style="background:#ff5c5c"></span><span>备份文件泄露</span></div>
+            <div class="sf-find"><span class="sf-dot" style="background:#ff9552"></span><span>过期组件</span></div>
+            <div class="sf-find"><span class="sf-dot" style="background:#ffcf5c"></span><span>TLS 1.0</span></div>
+            <div class="sf-find"><span class="sf-dot" style="background:#ffcf5c"></span><span>Cookie 属性</span></div>
+            <div class="sf-find"><span class="sf-dot" style="background:#5aa9ff"></span><span>CORS 反射</span></div>
+            <div class="sf-find"><span class="sf-dot" style="background:#8b98a9"></span><span>版本号暴露</span></div>
+            <div class="sf-find"><span class="sf-dot" style="background:#8b98a9"></span><span>目录列表</span></div>
+            <div class="sf-find"><span class="sf-dot" style="background:#ff9552"></span><span>MySQL 暴露</span></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <span class="eyebrow">Console</span>
+        <h2 style="font-size:clamp(24px,3vw,34px);letter-spacing:-.02em;margin:14px 0 18px;font-weight:650">对话式操作，但每一步都可追溯</h2>
+        <ul class="show-list">
+          <li><span class="n">01</span><div><h4>用自然语言收窄任务</h4><p>「先看暴露面」「只做只读验证」这类指令会直接改变 Agent 的策略，而不是重新跑一轮。</p></div></li>
+          <li><span class="n">02</span><div><h4>发现实时进入右侧面板</h4><p>每条发现都带证据与置信度，可展开看请求、响应与判定理由，避免「黑盒结论」。</p></div></li>
+          <li><span class="n">03</span><div><h4>报告一键导出</h4><p>按风险排序生成 Markdown 报告，附复现步骤与修复建议，可直接贴进工单系统。</p></div></li>
+        </ul>
+        <a class="btn btn-primary" href="#/console" style="margin-top:26px">
+          <span>进控制台试一下</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 合规 -->
+  <section class="sec" id="trust">
+    <div class="wrap">
+      <div class="sec-hd">
+        <span class="eyebrow">Guardrails</span>
+        <h2>先有授权，才有测试</h2>
+        <p>渗透测试的边界是法律边界。ARGUS 把「范围、授权、留痕」做成产品的硬约束，而不是一句免责声明。</p>
+      </div>
+      <div class="comp">
+        <article class="card">
+          <div class="comp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div>
+          <h3>范围白名单</h3>
+          <p>只有显式列出的域名、IP、端口才会被执行。越界请求在调度层直接被拒绝，不会「顺手」碰到别的东西。</p>
+        </article>
+        <article class="card">
+          <div class="comp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <h3>只读优先</h3>
+          <p>默认跳过写操作与删除类接口；需要验证写路径时，必须由你在会话中显式放行，并记录放行人与时间。</p>
+        </article>
+        <article class="card">
+          <div class="comp-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <h3>全程留痕</h3>
+          <p>每一个动作、每一条回显、每一次策略变更都写入审计日志，可按任务导出，支持事后复盘与举证。</p>
+        </article>
+      </div>
+      <div class="comp-note">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>
+        <span><b style="color:#ffd1a8">未取得书面授权而对他人系统进行测试，在多数司法辖区构成违法。</b> 使用前请确认你持有资产所有者的授权书，并明确测试范围、时间窗口与应急联系人。ARGUS 不提供漏洞利用武器化能力。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 定价 -->
+  <section class="sec" id="price">
+    <div class="wrap">
+      <div class="sec-hd">
+        <span class="eyebrow">Pricing</span>
+        <h2>按目标数计费，模型费用自理</h2>
+        <p>下面为示例定价，用于说明计费维度：目标数量、执行频率、并发与报告格式。</p>
+      </div>
+      <div class="price">
+        <article class="card plan">
+          <h3>探索</h3>
+          <div class="price-n">¥0<span> / 月</span></div>
+          <p class="desc">验证流程，跑通一次完整体验</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>1 个目标 · 每周 1 次</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>演示模式（内置示例发现）</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>Markdown 报告导出</span></li>
+          </ul>
+          <a class="btn btn-quiet" href="#/console">开始使用</a>
+        </article>
+        <article class="card plan hot">
+          <span class="plan-tag">推荐</span>
+          <h3>专业</h3>
+          <div class="price-n">¥899<span> / 月</span></div>
+          <p class="desc">小团队日常安全巡检</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>10 个目标 · 每日执行</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>接入自有模型端点与 Key</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>桌面客户端 · 内网目标</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>审计日志导出 · JSON 报告</span></li>
+          </ul>
+          <a class="btn btn-primary" href="#/console">进入控制台</a>
+        </article>
+        <article class="card plan">
+          <h3>团队</h3>
+          <div class="price-n">定制</div>
+          <p class="desc">多项目并行与合规要求</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>不限目标 · 并发任务</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>SSO · 角色与审批流</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>私有部署 · 模型不出网</span></li>
+          </ul>
+          <a class="btn btn-quiet" href="#/home:contact">联系我们</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="sec-hd" style="margin-bottom:34px">
+        <span class="eyebrow">FAQ</span>
+        <h2>几个常被问到的问题</h2>
+      </div>
+      <div class="faq">
+        <details open>
+          <summary>它会不会自己跑到我没授权的目标上？</summary>
+          <p>不会。调度层只接受白名单内的目标，Agent 无法自行扩展范围。任何超出 allowlist 的动作在发出前就会被拒绝，并在审计日志里记录一次拦截事件。</p>
+        </details>
+        <details>
+          <summary>云端模型看到的是什么数据？</summary>
+          <p>默认只发送必要的目标标识、探测回显摘要与策略上下文；请求体、Cookie、用户数据等敏感内容在执行端脱敏。使用桌面客户端时，你可以让模型只接收结论而不接收原始流量。</p>
+        </details>
+        <details>
+          <summary>能对接我自己的模型吗？</summary>
+          <p>可以。控制台里填入任意兼容 OpenAI 接口的 Base URL、Key 与模型名，请求由浏览器或客户端直连你的端点，不经过 ARGUS 服务器。没有配置时则使用内置的演示数据。</p>
+        </details>
+        <details>
+          <summary>会不会把生产环境打挂？</summary>
+          <p>默认策略为只读优先，跳过写操作与高并发请求，并对速率做保守限制。对于可能造成状态变化的验证项，Agent 会先标注「需人工确认」而不直接执行。</p>
+        </details>
+        <details>
+          <summary>报告能直接交给客户吗？</summary>
+          <p>报告包含范围、时间窗口、方法说明、逐条证据与修复建议，按风险排序。正式对外前建议由测试人员复核一遍结论与影响描述。</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="wrap" id="contact">
+    <div class="cta">
+      <div>
+        <h2>先跑一次，再决定要不要用</h2>
+        <p>打开控制台即可开始：不填模型也能用演示数据走完整流程，填上你自己的 Key 就能让真实模型接管。</p>
+      </div>
+      <a class="btn btn-primary" href="#/console" style="height:48px;padding:0 26px">
+        <span>打开控制台</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <footer class="ftr">
+    <div class="wrap">
+      <div class="ftr-in">
+        <div class="ftr-brand">
+          <div class="brand">
+            <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M16 2.6 27.6 9v14L16 29.4 4.4 23V9L16 2.6Z" stroke="#3ee9a4" stroke-width="1.3" opacity=".55"/>
+              <path d="M7.6 16c2.4-4.2 5.2-6.3 8.4-6.3s6 2.1 8.4 6.3c-2.4 4.2-5.2 6.3-8.4 6.3S10 20.2 7.6 16Z" stroke="#3ee9a4" stroke-width="1.5"/>
+              <circle cx="16" cy="16" r="2.6" fill="#3ee9a4"/>
+            </svg>
+            <span class="brand-name">ARGUS</span>
+          </div>
+          <p>面向授权场景的自主渗透测试平台。演示站点，页面中的指标、定价与发现均为示例内容。</p>
+        </div>
+        <div class="ftr-cols">
+          <div class="ftr-col">
+            <h4>产品</h4>
+            <a href="#/home:flow">工作流程</a>
+            <a href="#/home:caps">能力覆盖</a>
+            <a href="#/console">网页控制台</a>
+            <a href="#/download">客户端下载</a>
+          </div>
+          <div class="ftr-col">
+            <h4>合规</h4>
+            <a href="#/home:trust">范围与授权</a>
+            <a href="#/home:faq">常见问题</a>
+            <a href="#/home:contact">联系团队</a>
+          </div>
+        </div>
+      </div>
+      <div class="ftr-btm">
+        <span>© 2026 ARGUS Security · 演示站点</span>
+        <span>仅限已获书面授权的资产使用</span>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<!-- ============================================================
+     视图：控制台
+     ============================================================ -->
+<section id="view-console" class="view">
+  <div class="console">
+    <div class="cbar">
+      <div class="cbar-l">
+        <span class="pill" id="scopeChip"><span class="dot off"></span><span>未设置目标</span></span>
+        <span class="pill warn" id="authChip"><span>未授权</span></span>
+      </div>
+      <div class="cbar-r">
+        <button class="pill" id="quotaChip" type="button" title="今日免费额度">
+          <span class="dot"></span><span>今日免费 100 次</span>
+        </button>
+        <button class="pill" id="modelChip" type="button" title="模型接入设置">
+          <span class="dot off"></span><span>演示模式</span>
+        </button>
+        <button class="btn btn-ghost btn-sm" id="btnSettings" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 8a1.7 1.7 0 0 0-.4-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H22a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          <span>模型接入</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="cshell">
+      <!-- 左栏 -->
+      <aside class="pane pane-l">
+        <div class="pane-hd"><span>任务</span><button type="button" id="btnNew" style="color:var(--acc);font:inherit;letter-spacing:inherit">+ 新建</button></div>
+        <div class="pane-body">
+          <div class="task on" id="taskCurrent">
+            <span class="st" id="taskSt"></span>
+            <span class="tx"><span id="taskName">尚未开始</span><em id="taskMeta">—</em></span>
+          </div>
+          <div class="pane-hd" style="padding:16px 4px 8px">近期</div>
+          <div class="task"><span class="st done"></span><span class="tx"><span>api.example.com</span><em>11-28 · 5 项发现</em></span></div>
+          <div class="task"><span class="st done"></span><span class="tx"><span>staging.example.com</span><em>11-24 · 2 项发现</em></span></div>
+          <div class="task"><span class="st"></span><span class="tx"><span>cdn.example.com</span><em>11-19 · 已取消</em></span></div>
+        </div>
+      </aside>
+
+      <!-- 中栏 -->
+      <main class="pane pane-mid">
+        <div class="setup" id="setupPanel">
+          <div class="setup-card">
+            <h2>新建授权测试任务</h2>
+            <p>先用演示数据跑一遍流程。配置模型接入后，Agent 的分析结论会由你的云端模型生成。</p>
+            <form id="setupForm" novalidate>
+              <div class="field">
+                <label for="fTarget">目标资产 <em>必填</em></label>
+                <input class="inp" id="fTarget" name="target" placeholder="app.example.com" autocomplete="off" spellcheck="false" />
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <label for="fType">资产类型</label>
+                  <select class="inp" id="fType">
+                    <option>Web 应用</option>
+                    <option>API 服务</option>
+                    <option>内网主机（需客户端）</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fWindow">测试窗口</label>
+                  <select class="inp" id="fWindow">
+                    <option>立即开始 · 30 分钟</option>
+                    <option>仅只读 · 30 分钟</option>
+                    <option>夜间 22:00–02:00</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field">
+                <label for="fPolicy">策略偏好</label>
+                <select class="inp" id="fPolicy">
+                  <option>只读优先（推荐）</option>
+                  <option>标准策略</option>
+                  <option>仅暴露面测绘</option>
+                </select>
+              </div>
+              <label class="check" for="fAuth">
+                <input type="checkbox" id="fAuth" />
+                <span>我确认对该目标持有<strong style="color:#ffd1a8">书面授权</strong>，测试范围、时间窗口与应急联系人已明确；我理解未授权测试可能违反法律。</span>
+              </label>
+              <button class="btn btn-primary" type="submit" style="width:100%" id="btnStart">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 4l14 8-14 8V4Z"/></svg>
+                <span>启动测试</span>
+              </button>
+              <p class="setup-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+                <span>当前为演示环境：不会向任何真实目标发送请求，发现、证据与日志均为示例数据。</span>
+              </p>
+            </form>
+          </div>
+        </div>
+
+        <div class="chat" id="chat" hidden></div>
+
+        <form class="composer" id="composer" hidden>
+          <div class="cmp-chips">
+            <button class="chip" type="button" data-q="先只做暴露面测绘，跳过所有写入接口">只做暴露面</button>
+            <button class="chip" type="button" data-q="把风险最高的三项展开讲讲，给出修复优先级">展开高危项</button>
+            <button class="chip" type="button" data-q="生成一份可以直接交给研发的报告">生成报告</button>
+            <button class="chip" type="button" data-q="停止当前任务">停止任务</button>
+          </div>
+          <div class="cmp-row">
+            <textarea id="msgInput" rows="1" placeholder="给 Agent 下指令，例如「先看暴露面，再做只读验证」" aria-label="消息输入"></textarea>
+            <button class="cmp-send" id="btnSend" type="submit" aria-label="发送">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 12h14M12 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="cmp-foot"><span id="footStatus">演示模式 · 无外部请求</span><span>Enter 发送 · Shift+Enter 换行</span></div>
+        </form>
+      </main>
+
+      <!-- 右栏 -->
+      <aside class="pane pane-r">
+        <div class="pane-hd"><span>范围</span><span id="repHint" style="display:none;color:var(--acc)">可导出</span></div>
+        <div class="scope-box" id="scopeBox">
+          <div><b>target</b> —</div>
+          <div><b>type</b> —</div>
+          <div><b>window</b> —</div>
+          <div><b>policy</b> —</div>
+        </div>
+        <div class="pane-hd" style="padding-bottom:10px">风险分布</div>
+        <div class="risk-bars" id="riskBars">
+          <div class="rb"><span>高危</span><span class="track"><span class="fill" data-sev="high" style="background:linear-gradient(90deg,#ff5c5c,#ff9552)"></span></span><span class="num" data-n="high">0</span></div>
+          <div class="rb"><span>中危</span><span class="track"><span class="fill" data-sev="medium" style="background:linear-gradient(90deg,#ffcf5c,#ffa94d)"></span></span><span class="num" data-n="medium">0</span></div>
+          <div class="rb"><span>低危</span><span class="track"><span class="fill" data-sev="low" style="background:linear-gradient(90deg,#5aa9ff,#61d0ff)"></span></span><span class="num" data-n="low">0</span></div>
+          <div class="rb"><span>提示</span><span class="track"><span class="fill" data-sev="info" style="background:linear-gradient(90deg,#8b98a9,#a7b2c1)"></span></span><span class="num" data-n="info">0</span></div>
+        </div>
+        <div class="pane-hd" style="padding-bottom:8px"><span>发现</span><span id="findCount" style="color:var(--muted);font-family:var(--mono)">0</span></div>
+        <div class="pane-body" id="findList" style="padding:0 12px 12px">
+          <div class="empty" id="findEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span>任务启动后，发现会实时出现在这里</span>
+          </div>
+        </div>
+        <div style="padding:0 12px 16px;flex:none">
+          <button class="btn btn-ghost btn-sm rep-btn" id="btnReport" type="button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M5 21h14"/></svg>
+            <span>导出 Markdown 报告</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     视图：下载
+     ============================================================ -->
+<section id="view-download" class="view">
+  <div class="wrap">
+    <div class="page-head">
+      <span class="eyebrow">Download</span>
+      <h1>接入内网目标，需要客户端</h1>
+      <p>网页控制台适合公网资产与快速验证；桌面客户端运行在你的内网，负责执行探测与脱敏，只把结论送往云端模型。</p>
+    </div>
+
+    <div class="dl-grid">
+      <article class="card dl-card">
+        <div class="dl-os">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5.5 10.5 4.4v7.1H3V5.5ZM12 4.1 21 3v8.5h-9V4.1ZM3 12.8h7.5v7.1L3 18.8v-6ZM12 12.8h9V21l-9-1.2v-7Z"/></svg>
+          <span>Windows</span>
+        </div>
+        <p class="dl-meta"><b>版本</b> 0.9.4 (beta)<br/><b>架构</b> x64 · 便携版<br/><b>SHA256</b> 3f9a…c41d</p>
+        <button class="btn btn-ghost dl-btn" type="button" data-os="Windows">获取安装包</button>
+      </article>
+      <article class="card dl-card">
+        <div class="dl-os">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.8-3.5.8-.7 0-1.9-.8-3.1-.8-1.6 0-3.1.9-3.9 2.4-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 3 2.3 1.2 0 1.6-.8 3.1-.8 1.4 0 1.8.8 3.1.8 1.3 0 2.1-1.1 2.9-2.3.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-3.9ZM14.2 5.4c.6-.8 1.1-1.9 1-3-.9.1-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2-.5 2.7-1.3Z"/></svg>
+          <span>macOS</span>
+        </div>
+        <p class="dl-meta"><b>版本</b> 0.9.4 (beta)<br/><b>架构</b> Apple Silicon / Intel<br/><b>SHA256</b> 8b21…7ea0</p>
+        <button class="btn btn-ghost dl-btn" type="button" data-os="macOS">获取安装包</button>
+      </article>
+      <article class="card dl-card">
+        <div class="dl-os">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v10M8 9l4 4 4-4"/><rect x="3" y="14" width="18" height="7" rx="2"/></svg>
+          <span>Linux</span>
+        </div>
+        <p class="dl-meta"><b>版本</b> 0.9.4 (beta)<br/><b>包格式</b> .deb / .rpm / binary<br/><b>SHA256</b> c0d7…19b6</p>
+        <button class="btn btn-ghost dl-btn" type="button" data-os="Linux">获取安装包</button>
+      </article>
+    </div>
+
+    <div class="dl-alt">
+      <article class="card">
+        <h3>命令行安装（示例）</h3>
+        <p>适用于 CI 或跳板机，安装后需登录并登记目标范围。</p>
+        <div class="cmdbox"><span id="cmd1">curl -fsSL https://get.argus.example/install.sh | sh</span><button type="button" data-copy="cmd1" aria-label="复制安装命令"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+      </article>
+      <article class="card">
+        <h3>免安装：网页控制台</h3>
+        <p>公网资产不需要下载任何东西，浏览器里就能完成全流程。</p>
+        <a class="btn btn-primary" href="#/console" style="width:100%">
+          <span>直接打开控制台</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </article>
+    </div>
+
+    <div class="steps">
+      <article class="card step">
+        <div class="n">STEP 01</div>
+        <h4>安装并登录</h4>
+        <p><code style="font-family:var(--mono);font-size:12px;color:#a9f3d3">argus login --token ****</code><br/>在控制台「设备」页生成一次性令牌，10 分钟内有效。</p>
+      </article>
+      <article class="card step">
+        <div class="n">STEP 02</div>
+        <h4>登记目标范围</h4>
+        <p><code style="font-family:var(--mono);font-size:12px;color:#a9f3d3">argus scope add 10.0.2.0/24</code><br/>客户端本地也会再校验一次，双重白名单。</p>
+      </article>
+      <article class="card step">
+        <div class="n">STEP 03</div>
+        <h4>开始执行</h4>
+        <p><code style="font-family:var(--mono);font-size:12px;color:#a9f3d3">argus connect</code><br/>连上云端任务后，网页控制台即可查看实时回显与发现。</p>
+      </article>
+    </div>
+
+    <div class="comp-note" style="margin-top:28px">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+      <span>本演示站点不包含真实安装包与可执行文件，下载按钮仅展示交付形态；上方的域名、版本号与校验值为占位内容。</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     弹层：模型接入
+     ============================================================ -->
+<div class="overlay" id="ovModel" role="dialog" aria-modal="true" aria-labelledby="ovModelTitle">
+  <div class="modal" style="position:relative">
+    <button class="icon-x" type="button" data-close="ovModel" aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <h3 id="ovModelTitle">接入云端模型</h3>
+    <p class="m-sub">兼容 OpenAI Chat Completions 接口。留空则使用内置演示数据。</p>
+    <div class="field">
+      <label for="mBase">Base URL</label>
+      <input class="inp" id="mBase" placeholder="https://<网关>/open/v1" spellcheck="false" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="mKey">API Key</label>
+      <input class="inp" id="mKey" type="password" placeholder="sk-..." spellcheck="false" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="mModel">模型名</label>
+      <input class="inp" id="mModel" placeholder="argus" spellcheck="false" autocomplete="off" />
+    </div>
+    <p class="modal-note">已预置 ARGUS 网关与 Key（保存在本机 localStorage），请求由浏览器直连网关。如果端点未开启 CORS，连接会失败，这属于浏览器的正常限制。</p>
+    <div class="modal-ft">
+      <button class="btn btn-quiet btn-sm" type="button" id="btnTest">测试连接</button>
+      <button class="btn btn-quiet btn-sm" type="button" id="btnClearCfg">清除</button>
+      <button class="btn btn-primary btn-sm" type="button" id="btnSaveCfg">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹层：额度用完 / 升级 -->
+<div class="overlay" id="ovQuota" role="dialog" aria-modal="true" aria-labelledby="ovQuotaTitle">
+  <div class="modal" style="position:relative">
+    <button class="icon-x" type="button" data-close="ovQuota" aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <h3 id="ovQuotaTitle">今日免费额度已用完</h3>
+    <p class="m-sub" id="ovQuotaBody">免费版每天 100 次提问，UTC 0 点（北京时间 8:00）自动重置。</p>
+    <div class="field">
+      <label>继续使用的方式</label>
+      <p class="modal-note" style="margin:0">
+        · 按次计费：¥0.07 / 次，随用随扣<br/>
+        · 不限量密钥：¥100 / 月，不限次数、不限产品<br/>
+        · 企业 / 团队：按并发与私有知识库单独报价
+      </p>
+    </div>
+    <p class="modal-note">付费密钥在不限量模式下可切换全部 AI 产品（ARGUS、网络安全、AI、编程、地理、气象、教育、统计专家）。填写下面的信息提交订单，作者会通过你留的联系方式确认收款并发放密钥。</p>
+    <div class="field">
+      <label>选择套餐</label>
+      <select id="ordPlan">
+        <option value="monthly">不限量密钥 ¥100 / 月（不限次数、不限产品）</option>
+        <option value="percall">按次计费 ¥0.07 / 次（先登记用量，按月结算）</option>
+        <option value="enterprise">企业 / 团队（按并发与私有知识库单独报价）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>联系方式（微信 / 邮箱 / QQ）</label>
+      <input id="ordContact" type="text" maxlength="120" placeholder="方便作者联系你确认收款与发放密钥"/>
+    </div>
+    <div class="field">
+      <label>备注（选填）</label>
+      <input id="ordNote" type="text" maxlength="300" placeholder="用途、预计调用量"/>
+    </div>
+    <p class="modal-note" id="ordMsg"></p>
+    <div class="modal-ft">
+      <button class="btn btn-primary btn-sm" type="button" id="btnOrder">提交订单</button>
+      <button class="btn btn-quiet btn-sm" type="button" id="btnQuotaClose">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- 弹层：下载提示 -->
+<div class="overlay" id="ovDl" role="dialog" aria-modal="true" aria-labelledby="ovDlTitle">
+  <div class="modal" style="position:relative">
+    <button class="icon-x" type="button" data-close="ovDl" aria-label="关闭">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <h3 id="ovDlTitle">演示站点未内置安装包</h3>
+    <p class="m-sub" id="ovDlBody">当前页面用于展示客户端的交付形态与接入流程，不包含可执行文件。</p>
+    <div class="cmdbox"><span id="cmdDl">argus install --os windows --channel beta</span><button type="button" data-copy="cmdDl" aria-label="复制命令"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+    <p class="modal-note">想先体验完整流程？网页控制台不需要安装任何东西，用演示数据就能跑完从授权到报告的全过程。</p>
+    <div class="modal-ft">
+      <button class="btn btn-quiet btn-sm" type="button" data-close="ovDl">知道了</button>
+      <a class="btn btn-primary btn-sm" href="#/console" data-close="ovDl">去控制台</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     基础工具
+     ============================================================ */
+  var $ = function(s,r){ return (r||document).querySelector(s); };
+  var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+  var sleep = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+
+  var toastEl = $("#toast"), toastTimer = null;
+  function toast(msg, isErr){
+    if(!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.className = "toast on" + (isErr ? " err" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.className = "toast" + (isErr ? " err" : ""); }, 2600);
+  }
+
+  function copyText(text){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function(resolve, reject){
+      try{
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        resolve();
+      }catch(e){ reject(e); }
+    });
+  }
+
+  /* ============================================================
+     路由
+     ============================================================ */
+  var VIEWS = { home: $("#view-home"), console: $("#view-console"), download: $("#view-download") };
+
+  function parseRoute(){
+    var h = (location.hash || "#/").replace(/^#/, "");
+    if(h.indexOf("/console") === 0) return { view: "console", section: "" };
+    if(h.indexOf("/download") === 0) return { view: "download", section: "" };
+    if(h.indexOf("/home:") === 0) return { view: "home", section: h.slice(6) };
+    return { view: "home", section: "" };
+  }
+
+  var lastView = null;
+  function render(){
+    var r = parseRoute();
+    Object.keys(VIEWS).forEach(function(k){
+      if(VIEWS[k]) VIEWS[k].classList.toggle("on", k === r.view);
+    });
+    document.body.setAttribute("data-view", r.view);
+    $$(".nav a").forEach(function(a){
+      var navKey = a.getAttribute("data-nav");
+      a.classList.toggle("on", navKey === r.view && r.view !== "home");
+    });
+    if(r.view !== "home"){
+      window.scrollTo(0, 0);
+    } else if(r.section){
+      var el = document.getElementById(r.section);
+      if(el){
+        setTimeout(function(){
+          var top = el.getBoundingClientRect().top + window.pageYOffset - 76;
+          window.scrollTo({ top: top, behavior: "smooth" });
+        }, 60);
+      }
+    } else if(lastView && lastView !== "home"){
+      window.scrollTo(0, 0);
+    }
+    if(lastView !== "home" && r.view === "home" && !r.section) window.scrollTo(0, 0);
+    lastView = r.view;
+  }
+  window.addEventListener("hashchange", render);
+
+  var menuBtn = $("#menuBtn");
+  if(menuBtn){
+    menuBtn.addEventListener("click", function(e){
+      e.stopPropagation();
+      var open = document.body.classList.toggle("nav-open");
+      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", function(e){
+      if(!document.body.classList.contains("nav-open")) return;
+      var t = e.target;
+      if(t && t.closest && (t.closest(".nav") || t.closest("#menuBtn"))) return;
+      document.body.classList.remove("nav-open");
+      menuBtn.setAttribute("aria-expanded", "false");
+    });
+    $$(".nav a").forEach(function(a){
+      a.addEventListener("click", function(){
+        document.body.classList.remove("nav-open");
+        menuBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+  }
+
+  /* 同一锚点重复点击时手动重跑路由（浏览器不会触发 hashchange） */
+  document.addEventListener("click", function(e){
+    var t = e.target;
+    var a = t && t.closest ? t.closest('a[href^="#"]') : null;
+    if(!a) return;
+    var href = a.getAttribute("href");
+    if(href && href === location.hash){
+      e.preventDefault();
+      render();
+    }
+  });
+
+  /* ============================================================
+     配置存取
+     ============================================================ */
+  var CFG_KEY = "argus.model.cfg";
+  // 预置的 ARGUS 网关：OpenAI 兼容，浏览器直连
+  var DEFAULT_CFG = {
+    base: "https://ep-01c2dehf1bxys5cscn1swy7evs.ep.tianacloud.com/open/v1",
+    key: "dbk_在此填入你的API密钥",
+    model: "argus",
+    auth: "tia_1GE5wVvAIjNkn3oY7C1E4m32dlLs7GU2EGlFSmvuIuiE"
+  };
+  function getCfg(){
+    try{
+      var raw = localStorage.getItem(CFG_KEY);
+      if(!raw) return { base: DEFAULT_CFG.base, key: DEFAULT_CFG.key, model: DEFAULT_CFG.model, auth: DEFAULT_CFG.auth };
+      var o = JSON.parse(raw);
+      return { base: o.base || "", key: o.key || "", model: o.model || "", auth: o.auth || DEFAULT_CFG.auth };
+    }catch(e){ return { base: DEFAULT_CFG.base, key: DEFAULT_CFG.key, model: DEFAULT_CFG.model, auth: DEFAULT_CFG.auth }; }
+  }
+  function setCfg(cfg){
+    try{ localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }catch(e){}
+  }
+  function cfgReady(){
+    var c = getCfg();
+    return !!(c.base && c.key && c.model);
+  }
+
+  var modelChip = $("#modelChip");
+  function paintModelChip(){
+    if(!modelChip) return;
+    var c = getCfg();
+    if(c.base && c.key && c.model){
+      modelChip.innerHTML = '<span class="dot"></span><span>' + esc(shortModel(c.model)) + '</span>';
+      modelChip.classList.add("auth");
+      var fs = $("#footStatus");
+      if(fs) fs.textContent = "已接入 " + shortModel(c.model) + " · 浏览器直连";
+    }else{
+      modelChip.innerHTML = '<span class="dot off"></span><span>演示模式</span>';
+      modelChip.classList.remove("auth");
+      var fs2 = $("#footStatus");
+      if(fs2) fs2.textContent = "演示模式 · 无外部请求";
+    }
+  }
+  function shortModel(m){
+    if(!m) return "";
+    return m.length > 18 ? m.slice(0, 17) + "…" : m;
+  }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+  paintModelChip();
+
+  /* ============================================================
+     弹层
+     ============================================================ */
+  function openOv(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    el.classList.add("on");
+    var first = el.querySelector("input, button, a");
+    if(first) setTimeout(function(){ try{ first.focus(); }catch(e){} }, 40);
+  }
+  function closeOv(id){
+    var el = document.getElementById(id);
+    if(el) el.classList.remove("on");
+  }
+  $$("[data-close]").forEach(function(b){
+    b.addEventListener("click", function(){ closeOv(b.getAttribute("data-close")); });
+  });
+  $$(".overlay").forEach(function(ov){
+    ov.addEventListener("click", function(e){ if(e.target === ov) ov.classList.remove("on"); });
+  });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape"){
+      $$(".overlay.on").forEach(function(ov){ ov.classList.remove("on"); });
+    }
+  });
+
+  var btnSettings = $("#btnSettings");
+  if(btnSettings) btnSettings.addEventListener("click", function(){
+    var c = getCfg();
+    $("#mBase").value = c.base;
+    $("#mKey").value = c.key;
+    $("#mModel").value = c.model;
+    openOv("ovModel");
+  });
+  if(modelChip) modelChip.addEventListener("click", function(){
+    var c = getCfg();
+    $("#mBase").value = c.base;
+    $("#mKey").value = c.key;
+    $("#mModel").value = c.model;
+    openOv("ovModel");
+  });
+
+  $("#btnSaveCfg").addEventListener("click", function(){
+    var base = $("#mBase").value.trim().replace(/\/+$/, "");
+    var key = $("#mKey").value.trim();
+    var model = $("#mModel").value.trim();
+    if(!base && !key && !model){
+      setCfg({ base:"", key:"", model:"", auth:getCfg().auth });
+      paintModelChip();
+  refreshQuota();
+      closeOv("ovModel");
+      toast("已切回演示模式");
+      return;
+    }
+    if(!base || !key || !model){
+      toast("Base URL、Key、模型名需要同时填写", true);
+      return;
+    }
+    setCfg({ base: base, key: key, model: model, auth: getCfg().auth || DEFAULT_CFG.auth });
+    paintModelChip();
+    closeOv("ovModel");
+    toast("已保存，模型的结论将用于任务分析");
+  });
+
+  $("#btnClearCfg").addEventListener("click", function(){
+    setCfg({ base:"", key:"", model:"" });
+    $("#mBase").value = ""; $("#mKey").value = ""; $("#mModel").value = "";
+    paintModelChip();
+    toast("已清除模型配置");
+  });
+
+  /* ---------- 额度显示与付费提示 ---------- */
+  var quotaChip = $("#quotaChip");
+  function paintQuota(info, exhausted){
+    if(!quotaChip) return;
+    var label = "今日免费 100 次";
+    if(exhausted){
+      label = "今日免费已用完";
+    }else if(info){
+      if(String(info.quota_mode || "") === "unlimited" || String(info.quota_remaining) === "unlimited"){
+        label = "不限量";
+      }else{
+        var lim = Number(info.quota_limit || 0), used = Number(info.quota_used || 0);
+        var left = Number(info.quota_remaining);
+        if(isNaN(left)) left = Math.max(lim - used, 0);
+        if(lim > 0) label = "今日剩余 " + left + "/" + lim + " 次";
+      }
+    }
+    quotaChip.innerHTML = '<span class="dot' + (exhausted ? ' off' : '') + '"></span><span>' + esc(label) + '</span>';
+  }
+  function showQuotaOverlay(){
+    var body = $("#ovQuotaBody");
+    if(body) body.textContent = "免费版每天 100 次提问，UTC 0 点（北京时间 8:00）自动重置。今天的 100 次已经用完了。";
+    openOv("ovQuota");
+  }
+  async function refreshQuota(){
+    var c = getCfg();
+    if(!c.base || !c.key) { paintQuota(null, false); return; }
+    try{
+      var url = c.base.replace(/\/+$/, "");
+      if(/\/open\/v1$/.test(url)) url += "/models";
+      var res = await fetch(url, {
+        headers: { "Authorization": "Bearer " + (c.auth || c.key), "X-Api-Key": c.key }
+      });
+      if(!res.ok) return;
+      var d = await res.json();
+      paintQuota(d, false);
+    }catch(e){}
+  }
+  var btnQuotaClose = $("#btnQuotaClose");
+  if(btnQuotaClose) btnQuotaClose.addEventListener("click", function(){ closeOv("ovQuota"); });
+  var btnOrder = $("#btnOrder");
+  if(btnOrder) btnOrder.addEventListener("click", async function(){
+    var msg = $("#ordMsg");
+    var c = getCfg();
+    var contact = (($("#ordContact") || {}).value || "").trim();
+    if(!contact){ if(msg) msg.textContent = "请先填写联系方式（微信 / 邮箱 / QQ）。"; return; }
+    var base = (c.base || "").replace(/\/open\/v1\/?$/, "");
+    if(!base){ if(msg) msg.textContent = "页面未配置服务地址，暂时无法提交。"; return; }
+    if(msg) msg.textContent = "提交中…";
+    btnOrder.disabled = true;
+    try{
+      var res = await fetch(base + "/open/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + (c.auth || c.key) },
+        body: JSON.stringify({ plan: ($("#ordPlan") || {}).value || "monthly", contact: contact, note: (($("#ordNote") || {}).value || "").trim() })
+      });
+      var d = await res.json();
+      if(!res.ok || !d.order_no) throw new Error((d.error && d.error.message) || "提交失败");
+      if(msg) msg.textContent = "订单已提交，订单号 " + d.order_no + "。请等待作者联系你确认收款并发放密钥（通常 24 小时内）。";
+    }catch(e){
+      if(msg) msg.textContent = "提交失败：" + String(e && e.message || e).slice(0, 80);
+    }
+    btnOrder.disabled = false;
+  });
+  if(quotaChip) quotaChip.addEventListener("click", refreshQuota);
+
+  function chatUrl(base){
+    if(/\/chat\/completions$/.test(base)) return base;
+    if(/\/v1$/.test(base)) return base + "/chat/completions";
+    if(/\/v1\/?$/.test(base)) return base.replace(/\/$/, "") + "/chat/completions";
+    return base + "/v1/chat/completions";
+  }
+
+  async function callModel(messages, opts){
+    var c = getCfg();
+    if(!c.base || !c.key || !c.model) throw new Error("NOCONF");
+    var controller = new AbortController();
+    var timer = setTimeout(function(){ controller.abort(); }, (opts && opts.timeout) || 300000);
+    var hdr = {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + (c.auth || c.key),
+      "X-Api-Key": c.key
+    };
+    function raise(res, data){
+      var code = data && data.error && data.error.code || data && data.code || "";
+      if(res.status === 402 || code === "quota_exceeded"){
+        var e2 = new Error("QUOTA");
+        e2.quota = data || {};
+        paintQuota(data || null, true);
+        showQuotaOverlay();
+        throw e2;
+      }
+      if(code === "model_unavailable"){
+        throw new Error("这个模型暂时不可用，换一个再试");
+      }
+      var em = (data && (data.error && data.error.message || data.message)) || "";
+      throw new Error(em ? em.slice(0, 90) : ("HTTP " + res.status));
+    }
+    try{
+      var askRoot = /\/v1\/?$/.test(c.base) ? c.base.replace(/\/v1\/?$/, "") : "";
+      if(askRoot){
+        // 云端异步取答：先提交任务，再轮询结果（每次请求都很短，不受网关 60 秒限制）
+        var r1 = await fetch(askRoot + "/ask", {
+          method: "POST", signal: controller.signal, headers: hdr,
+          body: JSON.stringify({ model: c.model, messages: messages, temperature: 0.3, max_tokens: 900 })
+        });
+        var t1 = "", d1 = null;
+        try{ t1 = await r1.text(); }catch(e){}
+        try{ d1 = t1 ? JSON.parse(t1) : null; }catch(e){}
+        if(!r1.ok) raise(r1, d1);
+        if(!d1 || !d1.id) throw new Error("EMPTY");
+        while(!controller.signal.aborted){
+          await new Promise(function(r){ setTimeout(r, 2000); });
+          if(controller.signal.aborted) break;
+          var r2 = await fetch(askRoot + "/ask/result?id=" + encodeURIComponent(d1.id), {
+            method: "GET", signal: controller.signal,
+            headers: { "Authorization": "Bearer " + (c.auth || c.key), "X-Api-Key": c.key }
+          });
+          var t2 = "", d2 = null;
+          try{ t2 = await r2.text(); }catch(e){}
+          try{ d2 = t2 ? JSON.parse(t2) : null; }catch(e){}
+          if(!r2.ok) raise(r2, d2);
+          if(d2 && d2.status === "done" && d2.content) return String(d2.content).trim();
+          if(d2 && (d2.status === "error" || d2.status === "expired" || d2.status === "not_found")) throw new Error(d2.message || "模型生成失败，请重试");
+        }
+        throw new Error("生成超时，请稍后再试");
+      }
+      var res = await fetch(chatUrl(c.base), {
+        method: "POST",
+        signal: controller.signal,
+        headers: hdr,
+        body: JSON.stringify({
+          model: c.model,
+          messages: messages,
+          temperature: 0.3,
+          max_tokens: 900
+        })
+      });
+      if(!res.ok){
+        var t = "", data = null;
+        try{ t = await res.text(); }catch(e){}
+        try{ data = t ? JSON.parse(t) : null; }catch(e){}
+        raise(res, data);
+      }
+      var data = await res.json();
+      var out = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if(!out) throw new Error("EMPTY");
+      return String(out).trim();
+    }finally{
+      clearTimeout(timer);
+    }
+  }
+
+  $("#btnTest").addEventListener("click", async function(){
+    var btn = this;
+    var base = $("#mBase").value.trim().replace(/\/+$/, "");
+    var key = $("#mKey").value.trim();
+    var model = $("#mModel").value.trim();
+    if(!base || !key || !model){ toast("先填写三项配置", true); return; }
+    var old = { base: getCfg().base, key: getCfg().key, model: getCfg().model, auth: getCfg().auth };
+    setCfg({ base: base, key: key, model: model, auth: old.auth || DEFAULT_CFG.auth });
+    btn.disabled = true; btn.textContent = "连接中…";
+    try{
+      await callModel([
+        { role: "system", content: "你是连通性测试。只回复 OK。" },
+        { role: "user", content: "ping" }
+      ], { timeout: 25000 });
+      toast("连接成功，模型可用");
+      paintModelChip();
+    }catch(err){
+      setCfg(old);
+      var msg = String(err && err.message || err);
+      if(msg === "NOCONF") msg = "配置不完整";
+      toast("连接失败：" + msg.slice(0, 80), true);
+    }finally{
+      btn.disabled = false; btn.textContent = "测试连接";
+    }
+  });
+
+  /* ============================================================
+     下载按钮
+     ============================================================ */
+  $$(".dl-btn").forEach(function(b){
+    b.addEventListener("click", function(){
+      var os = b.getAttribute("data-os");
+      $("#ovDlTitle").textContent = "演示站点未内置安装包";
+      $("#ovDlBody").textContent = os + " 客户端用于展示交付形态与接入流程，本页面不包含可执行文件。";
+      $("#cmdDl").textContent = "argus install --os " + os.toLowerCase() + " --channel beta";
+      openOv("ovDl");
+    });
+  });
+  $$("[data-copy]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var el = document.getElementById(b.getAttribute("data-copy"));
+      if(!el) return;
+      copyText(el.textContent.trim()).then(function(){
+        toast("已复制命令（演示内容）");
+      }).catch(function(){
+        toast("复制失败，请手动选择文本", true);
+      });
+    });
+  });
+
+  /* ============================================================
+     控制台状态
+     ============================================================ */
+  var state = {
+    started: false,
+    running: false,
+    target: "",
+    type: "",
+    window: "",
+    policy: "",
+    findings: [],
+    token: 0
+  };
+
+  var chatEl = $("#chat");
+  var setupPanel = $("#setupPanel");
+  var composerEl = $("#composer");
+  var findList = $("#findList");
+  var findEmpty = $("#findEmpty");
+  var findCount = $("#findCount");
+  var btnReport = $("#btnReport");
+
+  function now(){
+    var d = new Date();
+    var p = function(n){ return (n < 10 ? "0" : "") + n; };
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+  }
+
+  function scrollChat(){
+    if(chatEl) chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  function addMsg(role, html, meta){
+    var wrap = document.createElement("div");
+    wrap.className = "msg msg-" + role;
+    var av = role === "user" ? "YOU" : "AGT";
+    wrap.innerHTML =
+      '<div class="msg-av">' + av + '</div>' +
+      '<div class="msg-bd">' +
+        '<div class="msg-meta">' + esc(meta || (role === "user" ? "你 · " + now() : "ARGUS AGENT · " + now())) + '</div>' +
+        '<div class="msg-tx">' + html + '</div>' +
+      '</div>';
+    chatEl.appendChild(wrap);
+    scrollChat();
+    return wrap;
+  }
+
+  function addSys(text){
+    var d = document.createElement("div");
+    d.className = "msg-sys";
+    d.textContent = text;
+    chatEl.appendChild(d);
+    scrollChat();
+  }
+
+  function addTyping(){
+    var wrap = document.createElement("div");
+    wrap.className = "msg msg-agent";
+    wrap.innerHTML = '<div class="msg-av">AGT</div><div class="msg-bd"><div class="msg-meta">ARGUS AGENT · 思考中（云端模型生成约 20–90 秒）</div><div class="msg-tx typing"><i></i><i></i><i></i></div></div>';
+    chatEl.appendChild(wrap);
+    scrollChat();
+    return wrap;
+  }
+
+  function sevClass(s){
+    return ["critical","high","medium","low","info"].indexOf(s) >= 0 ? s : "info";
+  }
+  function sevLabel(s){
+    return { critical:"严重", high:"高危", medium:"中危", low:"低危", info:"提示" }[s] || "提示";
+  }
+
+  function paintCounts(){
+    var counts = { high:0, medium:0, low:0, info:0, critical:0 };
+    state.findings.forEach(function(f){ counts[f.sev] = (counts[f.sev] || 0) + 1; });
+    counts.high += counts.critical;
+    var max = Math.max(1, counts.high, counts.medium, counts.low, counts.info);
+    $$(".rb").forEach(function(rb){
+      var key = rb.querySelector(".fill").getAttribute("data-sev");
+      var n = counts[key] || 0;
+      rb.querySelector(".fill").style.width = Math.round((n / max) * 100) + "%";
+      rb.querySelector(".num").textContent = String(n);
+    });
+    if(findCount) findCount.textContent = String(state.findings.length);
+    if(btnReport) btnReport.disabled = state.findings.length === 0;
+    var hint = $("#repHint");
+    if(hint) hint.style.display = state.findings.length ? "block" : "none";
+  }
+
+  function renderFinding(f){
+    var el = document.createElement("div");
+    el.className = "find";
+    el.innerHTML =
+      '<div class="find-hd"><span class="sev ' + sevClass(f.sev) + '">' + sevLabel(f.sev) + '</span><span>' + esc(f.title) + '</span></div>' +
+      '<div class="find-dt">' + esc(f.detail) + '<br/><b>修复：</b>' + esc(f.fix) + '</div>';
+    el.addEventListener("click", function(){ el.classList.toggle("open"); });
+    findList.appendChild(el);
+  }
+
+  function addFinding(f){
+    state.findings.push(f);
+    if(findEmpty) findEmpty.style.display = "none";
+    renderFinding(f);
+    paintCounts();
+  }
+
+  function setScopeBox(){
+    $("#scopeBox").innerHTML =
+      '<div><b>target</b> ' + esc(state.target || "—") + '</div>' +
+      '<div><b>type</b> ' + esc(state.type || "—") + '</div>' +
+      '<div><b>window</b> ' + esc(state.window || "—") + '</div>' +
+      '<div><b>policy</b> ' + esc(state.policy || "—") + '</div>';
+  }
+
+  /* 演示数据（示例，仅用于展示产品形态） */
+  var DEMO = {
+    msg: [
+      '好的，我先做一轮被动侦察：子域枚举、证书透明度日志、DNS 记录。全程只读。',
+      '侦察完成。共解析出 32 个子域，其中 11 个仍在响应；有 3 个仅在内网可见，客户端未接入，本轮跳过。',
+      '端口与服务识别完成：80/443/8080/3306 对外开放。MySQL 端口暴露在公网，需要重点确认访问控制。',
+      '应用指纹：nginx 1.18.0 · React 18 · Spring Boot 2.3.x。Spring Boot 版本已停止维护，存在已知缺陷，但我不做利用验证。',
+      '接下来做只读的暴露面检查：备份文件、目录列表、安全响应头、CORS 配置。'
+    ],
+    findings: [
+      { sev:"high", title:"备份文件可公开访问", detail:"GET /db.sql.bak 返回 200，内容包含数据库表结构与部分初始化数据，无需认证即可下载。", fix:"在 Web 层拦截 .bak/.sql/.zip 等后缀，清理发布目录中的临时文件，并为静态资源关闭自动索引。" },
+      { sev:"high", title:"组件版本已停止维护", detail:"Spring Boot 2.3.x 已 EOL，存在多个已公开缺陷；当前未做利用验证，判定基于版本指纹，置信度中。", fix:"升级到受支持的 3.x 版本，并纳入依赖漏洞扫描，避免仅靠指纹判断风险。" },
+      { sev:"medium", title:"TLS 1.0 / 1.1 仍然启用", detail:"443 端口握手阶段接受 TLS 1.0，使用 CBC 套件，存在降级与已知攻击面。", fix:"仅保留 TLS 1.2 及以上，禁用 CBC 与 RSA 密钥交换，开启 HSTS。" },
+      { sev:"medium", title:"会话 Cookie 缺少 SameSite", detail:"登录后下发的 session cookie 未设置 SameSite 与 Secure，跨站场景下存在被携带的风险。", fix:"统一设置 SameSite=Lax、Secure、HttpOnly，并缩短会话有效期。" },
+      { sev:"low", title:"CORS 反射任意 Origin", detail:"接口对任意 Origin 返回 Access-Control-Allow-Origin，但未携带凭证，影响有限。", fix:"改为固定白名单，禁止回显请求 Origin，移除通配符。" },
+      { sev:"low", title:"服务器版本号暴露", detail:"响应头包含 Server: nginx/1.18.0 与 X-Powered-By，便于攻击者做指纹匹配。", fix:"关闭 server_tokens，移除 X-Powered-By。" },
+      { sev:"info", title:"目录列表开启", detail:"/static/ 目录返回文件索引，未发现敏感文件，但会暴露资源结构。", fix:"关闭 autoindex，或改为显式路由映射。" }
+    ]
+  };
+
+  function demoAnalysis(){
+    return '汇总一下：本轮 7 项发现，其中 2 项高危。\n\n' +
+      '优先级建议：\n' +
+      '1. 先处理备份文件泄露 —— 这是唯一一个「无需任何前置条件即可拿到数据」的问题，修复成本最低。\n' +
+      '2. 其次升级 Spring Boot —— 版本 EOL 会持续产生新风险，属于结构性欠账。\n' +
+      '3. TLS 与 Cookie 属于配置层问题，可以在同一次发版里一起改掉。\n\n' +
+      '另外建议把 MySQL 3306 从公网收回，只允许跳板机访问。';
+  }
+
+  /* ---------- 任务主流程 ---------- */
+  async function runTask(){
+    var my = ++state.token;
+    state.running = true;
+    $("#taskSt").className = "st run";
+
+    var steps = [
+      { t: 620,  fn: function(){ addSys("授权校验通过 · 审计日志已开启"); } },
+      { t: 320,  fn: function(){
+          addMsg("agent", "已接管任务，目标 <code>" + esc(state.target) + "</code>。策略：<b>" + esc(state.policy) + "</b>，窗口 <b>" + esc(state.window) + "</b>。所有动作会写入审计日志，随时可以叫停。");
+        } },
+      { t: 340, fn: function(){ return typeAgent(DEMO.msg[0]); } },
+      { t: 300, fn: function(){ return typeAgent(DEMO.msg[1]); } },
+      { t: 300, fn: function(){ addFinding(DEMO.findings[0]); return typeAgent(DEMO.msg[2]); } },
+      { t: 300, fn: function(){ return typeAgent(DEMO.msg[3]); } },
+      { t: 300, fn: function(){ addFinding(DEMO.findings[1]); return typeAgent(DEMO.msg[4]); } },
+      { t: 320, fn: function(){ addFinding(DEMO.findings[2]); } },
+      { t: 260, fn: function(){ addFinding(DEMO.findings[3]); } },
+      { t: 260, fn: function(){ addFinding(DEMO.findings[4]); } },
+      { t: 240, fn: function(){ addFinding(DEMO.findings[5]); } },
+      { t: 240, fn: function(){ addFinding(DEMO.findings[6]); } },
+      { t: 340, fn: function(){
+          addMsg("agent", "只读验证全部完成，<b>7 项发现</b>中 7 项可复现，无写入操作、无暴力破解、无范围外请求。");
+        } },
+      { t: 380, fn: function(){ return finalAnalysis(my); } }
+    ];
+
+    for(var i = 0; i < steps.length; i++){
+      if(my !== state.token) return;
+      await sleep(steps[i].t);
+      if(my !== state.token) return;
+      await steps[i].fn();
+      if(my !== state.token) return;
+    }
+
+    if(my !== state.token) return;
+    state.running = false;
+    $("#taskSt").className = "st done";
+    addSys("任务结束 · 报告可导出");
+    toast("测试完成，7 项发现已生成");
+  }
+
+  async function typeAgent(text){
+    var t = addTyping();
+    var dur = Math.min(620, 160 + text.length * 7);
+    await sleep(dur);
+    if(!t.parentNode) return;
+    t.remove();
+    addMsg("agent", esc(text).replace(/\n/g, "<br/>"));
+  }
+
+  async function finalAnalysis(my){
+    var t = addTyping();
+    var text = "";
+    if(cfgReady()){
+      try{
+        text = await callModel([
+          { role:"system", content:"你是资深授权渗透测试工程师。基于给定的示例发现，用简洁中文给出风险汇总与修复优先级，不超过 220 字，分点列出。不要提供利用代码或攻击步骤。" },
+          { role:"user", content:"目标：" + state.target + "\n发现：\n" + state.findings.map(function(f){ return "- [" + sevLabel(f.sev) + "] " + f.title + "：" + f.detail; }).join("\n") }
+        ]);
+      }catch(err){
+        text = "";
+        if(t.parentNode) t.remove();
+        addMsg("agent", "云端模型调用失败（" + esc(String(err && err.message || err).slice(0, 120)) + "）。本次先用内置结论给出汇总。" , "ARGUS AGENT · 降级");
+        if(my !== state.token) return;
+        addMsg("agent", esc(demoAnalysis()).replace(/\n/g, "<br/>"));
+        return;
+      }
+    }else{
+      await sleep(700);
+      text = demoAnalysis();
+    }
+    if(t.parentNode) t.remove();
+    if(my !== state.token) return;
+    addMsg("agent", esc(text).replace(/\n/g, "<br/>"));
+  }
+
+  /* ---------- 启动表单 ---------- */
+  var setupForm = $("#setupForm");
+  if(setupForm){
+    setupForm.addEventListener("submit", function(e){
+      e.preventDefault();
+      var target = $("#fTarget").value.trim();
+      if(!target){ toast("请填写目标资产", true); $("#fTarget").focus(); return; }
+      if(!/^[a-zA-Z0-9.\-_:\[\]\/*]+$/.test(target)){ toast("目标格式不合法，仅支持域名、IP 或 CIDR", true); return; }
+      if(!$("#fAuth").checked){ toast("请先确认你持有书面授权", true); return; }
+
+      state.target = target;
+      state.type = $("#fType").value;
+      state.window = $("#fWindow").value;
+      state.policy = $("#fPolicy").value;
+      state.findings = [];
+      state.started = true;
+
+      $("#taskName").textContent = target;
+      $("#taskMeta").textContent = "运行中 · 只读";
+      $("#scopeChip").innerHTML = '<span class="dot"></span><span>' + esc(target) + '</span>';
+      $("#authChip").className = "pill auth";
+      $("#authChip").innerHTML = '<span>已授权</span>';
+      setScopeBox();
+
+      findList.innerHTML = "";
+      findList.appendChild(findEmpty);
+      findEmpty.style.display = "block";
+      paintCounts();
+
+      setupPanel.hidden = true;
+      chatEl.hidden = false;
+      composerEl.hidden = false;
+      chatEl.innerHTML = "";
+      runTask();
+    });
+  }
+
+  /* ---------- 发送消息 ---------- */
+  var msgInput = $("#msgInput");
+  var btnSend = $("#btnSend");
+  if(msgInput){
+    msgInput.addEventListener("input", function(){
+      msgInput.style.height = "auto";
+      msgInput.style.height = Math.min(96, msgInput.scrollHeight) + "px";
+    });
+    msgInput.addEventListener("keydown", function(e){
+      if(e.key === "Enter" && !e.shiftKey){
+        e.preventDefault();
+        if(composerEl) composerEl.dispatchEvent(new Event("submit", { cancelable:true, bubbles:true }));
+      }
+    });
+  }
+
+  if(composerEl){
+    composerEl.addEventListener("submit", async function(e){
+      e.preventDefault();
+      var text = (msgInput.value || "").trim();
+      if(!text) return;
+      if(!state.started){ toast("请先启动一个任务", true); return; }
+      msgInput.value = "";
+      msgInput.style.height = "auto";
+      addMsg("user", esc(text));
+
+      if(/停止|终止|cancel/i.test(text)){
+        state.token++;
+        state.running = false;
+        $("#taskSt").className = "st";
+        $("#taskMeta").textContent = "已停止";
+        addMsg("agent", "任务已停止。已执行的动作保留在审计日志中，发现的 " + state.findings.length + " 项仍可导出。");
+        return;
+      }
+
+      if(/报告|report/i.test(text)){
+        exportReport();
+        addMsg("agent", "报告已生成并开始下载，包含范围、证据、影响与修复建议。");
+        return;
+      }
+
+      var t = addTyping();
+      try{
+        var txt;
+        if(cfgReady()){
+          var context = "当前任务：目标 " + state.target + "，策略 " + state.policy + "，已发现 " + state.findings.length + " 项：" + state.findings.map(function(f){ return sevLabel(f.sev) + "-" + f.title; }).join("；");
+          txt = await callModel([
+            { role:"system", content:"你是 ARGUS 的授权渗透测试 Agent，只能在与用户确认的范围内做只读探测。回答简洁（不超过 150 字），中文，不要给出攻击或利用步骤，不要指导未授权测试。当前为演示环境，没有真实目标。" },
+            { role:"user", content: context + "\n用户指令：" + text }
+          ]);
+        }else{
+          await sleep(700);
+          txt = "（演示模式）收到。我会按「" + text + "」调整策略：保持只读，跳过写操作，并把新结论合并进当前报告。接入云端模型后，这里会返回模型给出的真实分析。";
+        }
+        if(t.parentNode) t.remove();
+        addMsg("agent", esc(txt).replace(/\n/g, "<br/>"));
+      }catch(err){
+        if(t.parentNode) t.remove();
+        addMsg("agent", "模型调用失败：" + esc(String(err && err.message || err).slice(0, 140)) + "。检查 Base URL 是否开启 CORS，或 Key 是否有效。", "ARGUS AGENT · 错误");
+      }
+    });
+  }
+
+  $$(".cmp-chips .chip").forEach(function(c){
+    c.addEventListener("click", function(){
+      if(!msgInput) return;
+      msgInput.value = c.getAttribute("data-q") || "";
+      msgInput.focus();
+    });
+  });
+
+  /* ---------- 报告导出 ---------- */
+  function exportReport(){
+    if(!state.findings.length){ toast("还没有可导出的发现", true); return; }
+    var lines = [];
+    lines.push("# ARGUS 渗透测试报告（演示数据）");
+    lines.push("");
+    lines.push("- 目标：" + state.target);
+    lines.push("- 资产类型：" + state.type);
+    lines.push("- 测试窗口：" + state.window);
+    lines.push("- 策略：" + state.policy);
+    lines.push("- 生成时间：" + new Date().toLocaleString("zh-CN"));
+    lines.push("");
+    lines.push("> 本报告由演示环境生成，发现与证据均为示例内容，不指向任何真实系统。");
+    lines.push("");
+    lines.push("## 风险概览");
+    lines.push("");
+    var counts = { high:0, medium:0, low:0, info:0, critical:0 };
+    state.findings.forEach(function(f){ counts[f.sev] = (counts[f.sev] || 0) + 1; });
+    lines.push("| 等级 | 数量 |");
+    lines.push("| --- | --- |");
+    lines.push("| 严重 | " + (counts.critical || 0) + " |");
+    lines.push("| 高危 | " + (counts.high || 0) + " |");
+    lines.push("| 中危 | " + (counts.medium || 0) + " |");
+    lines.push("| 低危 | " + (counts.low || 0) + " |");
+    lines.push("| 提示 | " + (counts.info || 0) + " |");
+    lines.push("");
+    lines.push("## 发现明细");
+    lines.push("");
+    state.findings.forEach(function(f, i){
+      lines.push("### " + (i + 1) + ". " + f.title + "（" + sevLabel(f.sev) + "）");
+      lines.push("");
+      lines.push("- 证据：" + f.detail);
+      lines.push("- 修复建议：" + f.fix);
+      lines.push("");
+    });
+    lines.push("## 方法与边界");
+    lines.push("");
+    lines.push("全程只读优先，未执行写操作、暴力破解或范围外请求；所有动作已写入审计日志。");
+    lines.push("");
+    lines.push("## 免责声明");
+    lines.push("");
+    lines.push("本报告仅可用于已获书面授权的资产，使用者应自行确认授权范围与法律合规性。");
+
+    var blob = new Blob([lines.join("\n")], { type:"text/markdown;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    var safe = (state.target || "target").replace(/[^a-zA-Z0-9.\-]/g, "_");
+    a.href = url;
+    a.download = "ARGUS-report-" + safe + ".md";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    toast("报告已导出（Markdown）");
+  }
+  if(btnReport) btnReport.addEventListener("click", exportReport);
+
+  /* ---------- 新建 / 重置 ---------- */
+  var btnNew = $("#btnNew");
+  if(btnNew) btnNew.addEventListener("click", function(){
+    state.token++;
+    state.started = false;
+    state.running = false;
+    state.findings = [];
+    state.target = ""; state.type = ""; state.window = ""; state.policy = "";
+    $("#taskName").textContent = "尚未开始";
+    $("#taskMeta").textContent = "—";
+    $("#taskSt").className = "st";
+    $("#scopeChip").innerHTML = '<span class="dot off"></span><span>未设置目标</span>';
+    $("#authChip").className = "pill warn";
+    $("#authChip").innerHTML = "<span>未授权</span>";
+    setScopeBox();
+    findList.innerHTML = "";
+    findList.appendChild(findEmpty);
+    findEmpty.style.display = "block";
+    paintCounts();
+    chatEl.innerHTML = "";
+    chatEl.hidden = true;
+    composerEl.hidden = true;
+    setupPanel.hidden = false;
+    $("#fTarget").value = "";
+    $("#fAuth").checked = false;
+    var mi = $("#msgInput");
+    if(mi){ mi.value = ""; mi.style.height = "auto"; }
+  });
+
+  /* ---------- 首屏动画占位 ---------- */
+  render();
+})();
+</script>
+</body>
+</html>
