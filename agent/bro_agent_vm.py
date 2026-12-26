@@ -21,7 +21,20 @@ SYSTEM_EXTRA = (
 def log(msg):
     sys.stderr.write("[vm-agent %s] %s\n" % (time.strftime("%H:%M:%S"), msg)); sys.stderr.flush()
 
-def to_ollama_messages(messages):
+def to_ollama_messages(messages, keep_model_system=False):
+    # keep_model_system=True：不注入通用系统提示，让模型自带的 Modelfile SYSTEM（含训练语料摘要）生效
+    if keep_model_system:
+        out = []
+        for m in messages or []:
+            role = m.get("role") or "user"
+            c = m.get("content")
+            if isinstance(c, list):
+                c = "".join(p.get("text","") for p in c if isinstance(p, dict))
+            if role == "system":
+                continue
+            if role not in ("user","assistant"): role = "user"
+            out.append({"role": role, "content": str(c or "")})
+        return out
     out, has_sys = [], False
     for m in messages or []:
         role = m.get("role") or "user"
@@ -51,12 +64,16 @@ def answer(job):
     body = job.get("body") or ""
     try: payload = json.loads(body) if isinstance(body, str) else body
     except Exception: payload = {"messages":[{"role":"user","content":str(body)}]}
-    msgs = to_ollama_messages(payload.get("messages"))
+    # 产品 → 云端 Ollama 模型映射（eigenflux 变体共用同一底座 GGUF，只是系统提示不同）
+    OLLAMA_MODELS = {"expert-eigenflux": "devagentbro:eigenflux", "eigenflux": "devagentbro:eigenflux", "devagentbro-trained": "devagentbro:trained"}
+    req_model = str(payload.get("model") or "").strip()
+    use_model = OLLAMA_MODELS.get(req_model, MODEL)
+    msgs = to_ollama_messages(payload.get("messages"), keep_model_system=(use_model == "devagentbro:trained"))
     opts = {"num_ctx": NUM_CTX, "num_predict": int(payload.get("max_tokens") or NUM_PREDICT), "temperature": 0.3}
     t0 = time.time()
-    d = post_json(OLLAMA + "/api/chat", {"model":MODEL,"messages":msgs,"stream":False,"options":opts,"keep_alive":-1}, timeout=280)
+    d = post_json(OLLAMA + "/api/chat", {"model":use_model,"messages":msgs,"stream":False,"options":opts,"keep_alive":-1}, timeout=280)
     text = ((d.get("message") or {}).get("content") or "").strip()
-    log("job %s -> %d chars in %.1fs" % (job.get("id"), len(text), time.time()-t0))
+    log("job %s [%s] -> %d chars in %.1fs" % (job.get("id"), use_model, len(text), time.time()-t0))
     return text
 
 def main():

@@ -34,6 +34,7 @@ var expertVariants = map[string]string{
 	"meteo":    "气象专家",
 	"edu":      "教育专家",
 	"stats":    "统计与数据分析专家",
+	"eigenflux": "EigenFlux 知识库专家",
 }
 
 type kbChunk struct {
@@ -256,8 +257,8 @@ func searchKB(ctx context.Context, variant, query string, k int) ([]kbHit, error
 // buildContext 把检索结果拼成给模型的参考资料块。
 func buildContext(hits []kbHit) string {
 	var b strings.Builder
-	b.WriteString("以下是检索到的教材原文片段，请优先依据这些内容作答，并在引用处标注来源；")
-	b.WriteString("资料不足时明确说明，不要编造。\n\n")
+	b.WriteString("下面是可能与用户问题相关的若干资料片段，仅供参考；请自行判断是否对题，对题就用它的事实作答，不对题就按常识如实回答，资料不足时明说，不要编造。")
+	b.WriteString("回答要求：先给结论，再用简洁的依据说明；直接说内容本身，不要复述这些片段，也不要出现“根据知识库”“检索到的权威资料”“原文摘录”“未经过生成模型改写”之类的套话。\n\n")
 	for i, h := range hits {
 		b.WriteString("【资料")
 		b.WriteString(itoa(i + 1))

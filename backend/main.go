@@ -159,6 +159,7 @@ var seedExperts = []struct {
 	{"expert-meteo", "meteo", "检索实用气象学、大气科学基础 1229 片语料后作答"},
 	{"expert-edu", "edu", "检索教育心理学、教育技术基础 521 片语料后作答"},
 	{"expert-stats", "stats", "检索统计学导论、统计陷阱 601 片语料后作答"},
+	{"expert-eigenflux", "eigenflux", "EigenFlux 语料知识库专家（EigenFlux 952 片段，领域含技术/金融/AI/政策等）"},
 }
 
 // 种子模型：上游端点来自已部署的 Tiana Function
@@ -167,6 +168,7 @@ var seedModels = []struct {
 }{
 	{"devagentbro", "DevAgentbro 通用助手", "https://ep-30bzptkv3mpw1ysf2rn0eqampd.ep.tianacloud.com", "/api/chat", "厂商网关，契约以上游为准"},
 	{"argus", "ARGUS 安全助手", "https://ep-43y5363xr6gff09ktbqb6easny.ep.tianacloud.com", "/api/chat", "ARGUS 代理端点，路径可在模型管理里改"},
+	{"devagentbro-trained", "DevAgentbro·trained（EigenFlux 蒸馏版）", "https://ep-30bzptkv3mpw1ysf2rn0eqampd.ep.tianacloud.com", "/api/chat", "云端蒸馏：devagentbro 底座 + EigenFlux 952 片段知识摘要（devagentbro:trained）"},
 }
 
 func openDB(ctx context.Context) (*sql.DB, error) {
@@ -2441,6 +2443,23 @@ func handleOpenAsk(w http.ResponseWriter, r *http.Request) {
 	payload["max_tokens"] = mt
 	if _, ok := payload["temperature"]; !ok {
 		payload["temperature"] = 0.3
+	}
+	// 专家变体：异步队列同样先检索绑定知识库，把原文片段注入上下文再交给模型
+	if m.Kind == "expert" && m.KB != "" {
+		q := lastUserText(payload)
+		hits, herr := searchKB(ctx, m.KB, q, 5)
+		if herr != nil {
+			writeOpenError(w, http.StatusServiceUnavailable, "kb_unavailable", "知识库暂不可用："+herr.Error())
+			return
+		}
+		if len(hits) > 0 {
+			if merged, ok := injectRAG(payload, buildContext(hits)); ok {
+				var np map[string]any
+				if json.Unmarshal(merged, &np) == nil {
+					payload = np
+				}
+			}
+		}
 	}
 	clean, _ := json.Marshal(payload)
 	res, err := db.ExecContext(ctx,
