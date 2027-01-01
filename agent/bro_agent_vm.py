@@ -5,7 +5,7 @@ import json, os, sys, time, urllib.request
 
 BASE = os.environ.get("BRIDGE_BASE", "https://ep-01c2dehf1bxys5cscn1swy7evs.ep.tianacloud.com").rstrip("/")
 OLLAMA = os.environ.get("OLLAMA_BASE", "http://127.0.0.1:11434")
-MODEL = os.environ.get("BRIDGE_MODEL", "devagentbro:latest")
+MODEL = os.environ.get("BRIDGE_MODEL", "devagentbro:ds41")
 NUM_CTX = int(os.environ.get("BRIDGE_NUM_CTX", "8192"))
 NUM_PREDICT = int(os.environ.get("BRIDGE_NUM_PREDICT", "700"))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -65,10 +65,10 @@ def answer(job):
     try: payload = json.loads(body) if isinstance(body, str) else body
     except Exception: payload = {"messages":[{"role":"user","content":str(body)}]}
     # 产品 → 云端 Ollama 模型映射（eigenflux 变体共用同一底座 GGUF，只是系统提示不同）
-    OLLAMA_MODELS = {"expert-eigenflux": "devagentbro:eigenflux", "eigenflux": "devagentbro:eigenflux", "devagentbro-trained": "devagentbro:trained"}
+    OLLAMA_MODELS = {"expert-eigenflux": "devagentbro:eigenflux", "eigenflux": "devagentbro:eigenflux", "devagentbro-trained": "devagentbro:ds41", "devagentbro-ds41": "devagentbro:ds41"}
     req_model = str(payload.get("model") or "").strip()
     use_model = OLLAMA_MODELS.get(req_model, MODEL)
-    msgs = to_ollama_messages(payload.get("messages"), keep_model_system=(use_model == "devagentbro:trained"))
+    msgs = to_ollama_messages(payload.get("messages"), keep_model_system=(use_model.startswith("devagentbro:") and use_model not in ("devagentbro:latest",)))
     opts = {"num_ctx": NUM_CTX, "num_predict": int(payload.get("max_tokens") or NUM_PREDICT), "temperature": 0.3}
     t0 = time.time()
     d = post_json(OLLAMA + "/api/chat", {"model":use_model,"messages":msgs,"stream":False,"options":opts,"keep_alive":-1}, timeout=280)

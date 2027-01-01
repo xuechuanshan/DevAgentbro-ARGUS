@@ -168,7 +168,7 @@ var seedModels = []struct {
 }{
 	{"devagentbro", "DevAgentbro 通用助手", "https://ep-30bzptkv3mpw1ysf2rn0eqampd.ep.tianacloud.com", "/api/chat", "厂商网关，契约以上游为准"},
 	{"argus", "ARGUS 安全助手", "https://ep-43y5363xr6gff09ktbqb6easny.ep.tianacloud.com", "/api/chat", "ARGUS 代理端点，路径可在模型管理里改"},
-	{"devagentbro-trained", "DevAgentbro·trained（EigenFlux 蒸馏版）", "https://ep-30bzptkv3mpw1ysf2rn0eqampd.ep.tianacloud.com", "/api/chat", "云端蒸馏：devagentbro 底座 + EigenFlux 952 片段知识摘要（devagentbro:trained）"},
+	{"devagentbro-trained", "DevAgentbro·DeepSeek 4.1 蒸馏版", "https://ep-30bzptkv3mpw1ysf2rn0eqampd.ep.tianacloud.com", "/api/chat", "云端蒸馏：DeepSeek 4.1 Flash 教师 + 学神科技安全视频转写语料（devagentbro:ds41）"},
 }
 
 func openDB(ctx context.Context) (*sql.DB, error) {
@@ -1981,6 +1981,60 @@ func handleOpenAdminOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleOpenStats 每日经营巡检：仅凭 REPORT_KEY 可读，返回调用量、收入、订单。
+// handleOpenAdminModel 运维修改模型的展示名/备注（X-Report-Key 鉴权）。
+func handleOpenAdminModel(w http.ResponseWriter, r *http.Request) {
+	openCORS(w)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method != http.MethodPost {
+		writeOpenError(w, http.StatusMethodNotAllowed, "method_not_allowed", "仅支持 POST")
+		return
+	}
+	if !reportKeyOK(r) {
+		writeOpenError(w, http.StatusForbidden, "forbidden", "缺少有效的运维凭据")
+		return
+	}
+	ctx := r.Context()
+	db, err := openDB(ctx)
+	if err != nil {
+		writeOpenError(w, http.StatusInternalServerError, "backend_error", "数据库不可用")
+		return
+	}
+	var body struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+		Note string `json:"note"`
+	}
+	if err := decodeBody(r, &body); err != nil {
+		writeOpenError(w, http.StatusBadRequest, "bad_request", "请求体无效")
+		return
+	}
+	id := strings.TrimSpace(body.ID)
+	if id == "" {
+		writeOpenError(w, http.StatusBadRequest, "bad_request", "缺少模型 id")
+		return
+	}
+	var curName, curNote string
+	if err := db.QueryRowContext(ctx, `SELECT name, COALESCE(note,'') FROM models WHERE id = ?`, id).Scan(&curName, &curNote); err != nil {
+		writeOpenError(w, http.StatusNotFound, "not_found", "模型不存在："+id)
+		return
+	}
+	name, note := curName, curNote
+	if v := strings.TrimSpace(body.Name); v != "" {
+		name = v
+	}
+	if v := strings.TrimSpace(body.Note); v != "" {
+		note = v
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE models SET name = ?, note = ? WHERE id = ?`, name, note, id); err != nil {
+		writeOpenError(w, http.StatusInternalServerError, "backend_error", "更新模型失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"result": "ok", "model": map[string]string{"id": id, "name": name, "note": note}})
+}
+
 func handleOpenStats(w http.ResponseWriter, r *http.Request) {
 	openCORS(w)
 	if r.Method == http.MethodOptions {
@@ -2328,6 +2382,7 @@ func main() {
 	openMux.HandleFunc("/open/v1/models", handleOpenModels)
 	openMux.HandleFunc("/open/diag", handleOpenDiag)
 	openMux.HandleFunc("/open/admin/key", handleOpenAdminKey)
+	openMux.HandleFunc("/open/admin/model", handleOpenAdminModel)
 	openMux.HandleFunc("/open/order", handleOpenOrder)
 	openMux.HandleFunc("/open/admin/order", handleOpenAdminOrder)
 	openMux.HandleFunc("/open/stats", handleOpenStats)

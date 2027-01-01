@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+training/audio/
+training/transcripts/
+training/sft_security.jsonl
+training/Modelfile.ds41
+training/transcripts/
+.env
+secrets/
