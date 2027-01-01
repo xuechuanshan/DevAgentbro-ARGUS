@@ -6,8 +6,8 @@
 import argparse, os, re, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OLLAMA = os.environ.get("OLLAMA_BIN", "ollama")
-ENV = dict(os.environ, OLLAMA_HOST=os.environ.get("OLLAMA_HOST", "127.0.0.1:11434"))
+OLLAMA = "/home/user/ollama/bin/ollama"
+ENV = dict(os.environ, OLLAMA_HOST="127.0.0.1:11434")
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--base", default="devagentbro:latest"); ap.add_argument("--name", default="devagentbro:ds41")
@@ -22,6 +22,9 @@ def main():
     open_ai = os.path.join(HERE, "open_ai_distill.md")
     if os.path.exists(open_ai):
         digest += "\n\n" + open(open_ai, encoding="utf-8").read()
+    bili = os.path.join(HERE, "bili_article_digest.md")
+    if os.path.exists(bili):
+        digest += "\n\n" + open(bili, encoding="utf-8").read()
     base = subprocess.run([OLLAMA, "show", "--modelfile", a.base], capture_output=True, text=True, env=ENV).stdout
     if "FROM " not in base: raise SystemExit("cannot read base modelfile: " + base[:200])
     from_line = [l for l in base.splitlines() if l.startswith("FROM ")][0]

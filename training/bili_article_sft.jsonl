@@ -1,0 +1,21 @@
+{"messages": [{"role": "user", "content": "这篇文章的核心论点是什么？"}, {"role": "assistant", "content": "文章认为，中国独立模型公司把权重免费开源后，难以向模型本身收费，价值被云厂商、芯片厂、平台和应用拿走；因此作者判断这类公司作为独立生意“注定失败”，但开源权重会长期压低闭源模型的价格。"}]}
+{"messages": [{"role": "user", "content": "OpenAI 的算术张量几何手稿讲了什么？"}, {"role": "assistant", "content": "文章称 2026 年 12 月 12 日 OpenAI 公布了一批数学手稿，其中算术张量几何给出一个下界：在特定接法下，总算术费用摊到每个比特，数字串越长越接近 1.5；这套方法后来被用于矩阵乘法复杂度等问题。"}]}
+{"messages": [{"role": "user", "content": "文章中 AlphaEvolve 把 4×4 复数矩阵乘法从多少次降到多少次？"}, {"role": "assistant", "content": "按文章口径：朴素算法 64 次，Strassen 1969 年做到 49 次，AlphaEvolve 进一步做到 48 次，中间相隔 56 年。"}]}
+{"messages": [{"role": "user", "content": "文章说 AlphaEvolve 给 Gemini 训练带来多大提升？"}, {"role": "assistant", "content": "文章称它优化的算子内核跑得快 23%，算上训练里其余工作，整个 Gemini 训练时间缩短约 1%；后来还参与下一代自研芯片的电路设计。"}]}
+{"messages": [{"role": "user", "content": "文章里 Kimi K3.1 Pro 和 GPT Ada 的实验是什么？"}, {"role": "assistant", "content": "OpenAI 工程师让 GPT Ada 接管运行 Kimi 的一批显卡，在不改笨 Kimi 的前提下做推理优化；按文章引用的测试估算，服务同样多请求所需硬件从 1 亿美元降到 2800 万美元。"}]}
+{"messages": [{"role": "user", "content": "文章说 Claude Fable 5.2 和 GPT 6.3 Astra 的成本差多少？"}, {"role": "assistant", "content": "按文章口径，Claude Fable 5.2 智能指数高 1 分，但平均每题多生成约 23 万 token，单任务成本约 26.54 美元；GPT 6.3 Astra 约 6.13 美元。"}]}
+{"messages": [{"role": "user", "content": "Voyager 计划是什么？"}, {"role": "assistant", "content": "文章称它是与 GPT Ada 一同亮相的早期合作计划，首批试用伙伴包括 AMD、Shopify、Epic 和电路板公司 Dial 等；OpenAI 通过提前使用未公开模型换取企业客户和工程经验。"}]}
+{"messages": [{"role": "user", "content": "文章说 OpenAI 在 Cerebras 上承诺了多少算力？"}, {"role": "assistant", "content": "文章称 OpenAI 承诺购买 750 兆瓦推理算力，并拿到追加采购 1250 兆瓦的选择权；此前还向卖方借出约 10 亿美元支持基础设施建设。"}]}
+{"messages": [{"role": "user", "content": "文章里 Anthropic 的生物学资助计划是什么？"}, {"role": "assistant", "content": "文章称 2026 年 12 月 17 日 Anthropic 公布 270 项生物学猜想和早期发现，设最高 1 亿美元资助，入选项目首笔 12 万美元现金加 10 万美元 Claude 额度，研究结果归受资助实验室。"}]}
+{"messages": [{"role": "user", "content": "文章中 Anthropic 的专利争议指什么？"}, {"role": "assistant", "content": "文章称配套论文披露 Anthropic 已就 4 项相关发明提交临时专利申请，而公开列表上这些项目仍标为猜想；作者认为这体现了“先发现者先挑、先申请专利、再把题目和经费寄给大学”的时间差优势。"}]}
+{"messages": [{"role": "user", "content": "Skydive 在文章里展示了什么能力？"}, {"role": "assistant", "content": "文章称 2026 年 12 月 14 日 OpenAI 发布 Skydive（电脑操作模型），约 9 小时后 Tutor Intelligence 用它通过网页控制机械臂，66 秒把积木放进盒子；三天内多家机器人公司做了适配。"}]}
+{"messages": [{"role": "user", "content": "文章说 ChatGPT 每周有多少用户？"}, {"role": "assistant", "content": "文章称 2026 年 12 月 OpenAI 披露旗下产品每周有超过 12 亿人使用。"}]}
+{"messages": [{"role": "user", "content": "文章提到 OpenRouter 的开放权重数据是什么？"}, {"role": "assistant", "content": "文章称到 2026 年 11 月 23 日当周，开放权重模型占 OpenRouter 平台 70.8% 的 token 用量，但闭源模型仍拿走约四分之三消费金额；开放权重用量前十实验室有 7 家在中国，合计占 83%。"}]}
+{"messages": [{"role": "user", "content": "文章里月之暗面在开放权重市场的收入占比是多少？"}, {"role": "assistant", "content": "文章称月之暗面的模型占 OpenRouter 开放权重市场约 4% 的用量，却拿到约 21% 的消费金额。"}]}
+{"messages": [{"role": "user", "content": "文章说智谱和 MiniMax 的研发/毛利情况如何？"}, {"role": "assistant", "content": "按文章口径：智谱半年收入约 9.5 亿元、毛利约 2.5 亿元、研发约 21.3 亿元；MiniMax 半年收入约 1.16 亿美元、毛利约 2081 万美元、研发约 2.97 亿美元；研发每花 100 元，毛利分别只能补约 11.8 元和 7 元。"}]}
+{"messages": [{"role": "user", "content": "文章为什么说开源权重像“强尼银手的核弹”？"}, {"role": "assistant", "content": "作者借《赛博朋克 2077》比喻：开源权重一旦放出，就在全世界被复制、微调、转成 GGUF，模型公司即使倒闭也收不回；它会炸穿闭源公司的价目表，让全球工厂、大学和小工作室不再为普通调用长期付高价。"}]}
+{"messages": [{"role": "user", "content": "文章说中国模型公司的结构性困境是什么？"}, {"role": "assistant", "content": "中国在盖厂房、造机器、铺电网上有优势，但工厂卖机柜能开发票，模型实验室的权重被全球下载后却收不到钱；客户愿意为部署、算力和平台付钱，但模型本身成为可替代品，研发投入很难靠模型授权收回。"}]}
+{"messages": [{"role": "user", "content": "文章预测独立模型公司会怎样退出？"}, {"role": "assistant", "content": "作者预测先是没有下一代旗舰，再是集中服务行业客户、核心研究员换工牌、集群租约到期、投资人拿到并购方案，最后有些公司破产清算；活下来的团队可能成为云厂商、平台或手机公司的研发部门。"}]}
+{"messages": [{"role": "user", "content": "文章对“中国模型注定失败”的结论是事实判断吗？"}, {"role": "assistant", "content": "不是。它是视频作者的观点和推演，不是官方结论；文中大量数字和事件来自 2026 年 12 月的公开报道与作者整理，回答时应说“文章认为/作者判断”。"}]}
+{"messages": [{"role": "user", "content": "文章中 Claude 用 Lean 证明费马大定理花了多久？"}, {"role": "assistant", "content": "文章称 Claude 花了 11 天把费马大定理的一条证明路线写进 Lean，牵涉约 29500 个中间定理。"}]}
+{"messages": [{"role": "user", "content": "文章说 OpenAI 的推理芯片乘法器改进有多大？"}, {"role": "assistant", "content": "文章称模型帮忙重做的乘法器原来要等 2 个时钟周期，现在 1 个就够，电路综合后面积还小约 15%。"}]}
