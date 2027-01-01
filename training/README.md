@@ -71,3 +71,8 @@ curl -s http://127.0.0.1:11434/api/chat -d '{"model":"devagentbro:ds41","message
 - 书单全部为 Project Gutenberg 公版书，合法免费获取；B 站视频转写仅用于知识点摘要与本地模型系统提示。
 - 网络安全内容只用于授权测试或本地靶场，模型回答要求先给结论、说明影响与修复建议，不提供未授权攻击的完整利用链。
 - 仓库内不包含任何 API Key、Token、Cookie 或私有账号信息。
+
+## 强开源 AI 数据蒸馏
+
+- `open_ai_distill.md`：从 `open-r1/OpenR1-Math-220k`（Apache-2.0，DeepSeek-R1 推理数据）与 `databricks/databricks-dolly-15k`（CC BY-SA 3.0）抽样提炼的回答结构，不复制原文。
+- `Modelfile.cnb`：把 `FROM` 改为 `qwen2.5:7b` 的便携版，供 CNB 云原生容器执行 `ollama create devagentbro:ds41 -f training/Modelfile.cnb`。

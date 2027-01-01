@@ -1,0 +1,15 @@
+$:
+  vscode:
+    - docker:
+        image: docker.cnb.cool/examples/ecosystem/deepseek/7b:latest
+      runner:
+        cpus: 8
+      services:
+        - vscode
+        - docker
+      env:
+        ds: devagentbro:ds41
+        CNB_WELCOME_EXECUTE_COMMAND: ollama run devagentbro:ds41
+      stages:
+        - name: build devagentbro model
+          script: bash .cnb/start.sh

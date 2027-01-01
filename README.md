@@ -19,7 +19,7 @@ DevAgentbro 云端推理与开放平台：Tiana 云函数 + 云主机 Ollama 取
 | `devagentbro:latest` | 基础版（43 篇笔记 / 8208 段语料） |
 | `devagentbro:eigenflux` | EigenFlux 知识库变体（952 个语料片段） |
 | `devagentbro:trained` | 从 `devagentbro:eigenflux` 复制数据训练：底座 + EigenFlux 知识摘要并入系统提示 |
-| `devagentbro:ds41` | **新模型（书单增强版）**：DeepSeek 4.1 蒸馏摘要 + 学神科技网络安全视频要点 + 20 本 Project Gutenberg 公版书要点，详见 `training/README.md` |
+| `devagentbro:ds41` | **新模型（书单增强版）**：DeepSeek 4.1 蒸馏摘要 + 学神科技网络安全视频要点 + 20 本 Project Gutenberg 公版书（含《孙子兵法》《理想国》《君主论》《物种起源》《福尔摩斯探案集》《沉思录》）+《战争与规则》要点 + 强开源 AI（OpenR1-Math-220k / Dolly-15k）数据蒸馏要点，详见 `training/README.md` |
 
 线上产品（`/open/diag`）：`devagentbro`、`argus`、`expert-security`、`expert-ai`、`expert-code`、`expert-geo`、`expert-meteo`、`expert-edu`、`expert-stats`、`expert-eigenflux`、`devagentbro-trained`（控制台展示为「DevAgentbro·新模型（书单增强版）」，实际走 `devagentbro:ds41`）、`multiplex`（切换全部产品的通配密钥）。
 
@@ -42,3 +42,14 @@ DevAgentbro 云端推理与开放平台：Tiana 云函数 + 云主机 Ollama 取
 4. 知识库：`devagent-experts.ndjson.gz` 上传到 Tiana 函数文件存储，每行 `{"v":变体,"t":文本,"s":来源,"u":链接,"l":许可}`。
 
 所有密钥与令牌均通过 Tiana 函数参数或运行目录下的 `secrets/` 注入，仓库内不包含任何密钥。
+
+## CNB 云原生部署（组织 xuechuanshan）
+
+仓库已提供 `.cnb.yml` 与 `.cnb/start.sh`，可按 B 站教程《我在云端部署了DeepSeek》的 CNB 方法，把新 DevAgentbro 部署为云端容器并暴露 Ollama 端口：
+
+1. 在 [cnb.cool](https://cnb.cool) 用微信扫码登录（CNB 没有账号密码登录，只能微信扫码或 Passkey）。
+2. 创建组织，名称填 `xuechuanshan`（若被占用则需换名）；Fork 本仓库到该组织。
+3. 在仓库页点击「云原生开发」，脚本会自动 `ollama pull qwen2.5:7b` → `ollama create devagentbro:ds41 -f training/Modelfile.cnb`。
+4. 打开 PORT 页面，添加 `11434` 端口，得到公开 URL；即可作为 Ollama 兼容接口接入。
+
+> 说明：CNB 云原生容器 48 小时后自动销毁，免费额度约 1600 核时/月；需要长期在线时把同一 `Modelfile.cnb` 部署到自己的云主机或 HAI。

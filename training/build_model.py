@@ -19,6 +19,9 @@ def main():
     books = os.path.join(HERE, "books_digest.md")
     if os.path.exists(books):
         digest += "\n\n" + open(books, encoding="utf-8").read()
+    open_ai = os.path.join(HERE, "open_ai_distill.md")
+    if os.path.exists(open_ai):
+        digest += "\n\n" + open(open_ai, encoding="utf-8").read()
     base = subprocess.run([OLLAMA, "show", "--modelfile", a.base], capture_output=True, text=True, env=ENV).stdout
     if "FROM " not in base: raise SystemExit("cannot read base modelfile: " + base[:200])
     from_line = [l for l in base.splitlines() if l.startswith("FROM ")][0]
